@@ -7,7 +7,7 @@ from sqlalchemy import text
 from app.config import settings
 from app.db import SessionLocal
 from app.errors import register_error_handlers
-from app.routers import admin, auth, me, problems, public, submissions
+from app.routers import admin, admin_filters, auth, filters, me, problems, public, submissions
 
 app = FastAPI(title="BitCode Grader", version="1.0.0")
 
@@ -25,6 +25,8 @@ app.include_router(auth.router)
 app.include_router(problems.router)
 app.include_router(submissions.router)
 app.include_router(admin.router)
+app.include_router(admin_filters.router)
+app.include_router(filters.router)
 app.include_router(me.router)
 app.include_router(public.router)
 

@@ -130,3 +130,4 @@ class RunResponse(BaseModel):
     tests: list[TestOutcomeOut]
     console: list[ConsoleLineOut]
     waveform: WaveformOut | None = None
+    transcript: str = ""  # plain text for the Transcript view and its download

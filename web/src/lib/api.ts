@@ -289,6 +289,8 @@ export interface RunResponse {
   tests: TestOutcome[];
   console: ConsoleLine[];
   waveform: Waveform | null;
+  /** Plain-text log of the run: visible tests only, safe to download. */
+  transcript: string;
 }
 
 export interface SubmissionListItem {
@@ -310,22 +312,56 @@ export interface Page<T> {
   offset: number;
 }
 
-export interface ProblemFilters {
-  q?: string;
-  kind?: Kind;
-  topic?: string;
-  difficulty?: Difficulty;
-  language?: Language;
+/** The problem list query. Filters are data: `filters` maps a filter's slug
+ * (difficulty, kind, language, topic, or any an admin created) to the option
+ * slugs chosen. Options of one filter OR together; filters AND together. */
+export interface ProblemQuery {
+  filters?: Record<string, string[]>;
   status?: ProblemStatus;
+  q?: string;
   limit?: number;
   offset?: number;
 }
 
-export function listProblems(f: ProblemFilters = {}) {
+export function listProblems(f: ProblemQuery = {}) {
   const params = new URLSearchParams();
-  for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== "") params.set(k, String(v));
+  for (const [slug, values] of Object.entries(f.filters ?? {})) if (values.length) params.set(slug, values.join(","));
+  if (f.status) params.set("status", f.status);
+  if (f.q) params.set("q", f.q);
+  if (f.limit) params.set("limit", String(f.limit));
+  if (f.offset) params.set("offset", String(f.offset));
   const qs = params.toString();
   return request<Page<ProblemListItem>>(`/api/problems${qs ? `?${qs}` : ""}`);
+}
+
+// ── filters ────────────────────────────────────────────────────────────
+export type FilterSelection = "single" | "multiple";
+
+export interface FilterOption {
+  id: string;
+  slug: string;
+  label: string;
+  icon: string | null;
+  /** Published problems carrying this option. */
+  count: number;
+}
+
+export interface FilterDef {
+  id: string;
+  slug: string;
+  name: string;
+  icon: string;
+  selection: FilterSelection;
+  required: boolean;
+  position: number;
+  builtin: boolean;
+  /** difficulty | kind | language | topic for the built-ins, null for custom. */
+  binds_to: "difficulty" | "kind" | "language" | "topic" | null;
+  options: FilterOption[];
+}
+
+export function listFilters() {
+  return request<FilterDef[]>("/api/filters");
 }
 
 export function getProblem(slug: string) {
@@ -417,6 +453,7 @@ export interface ProblemCreatePayload {
   reset_sync?: boolean | null;
   reset_active_high?: boolean | null;
   topics: string[]; // names; the server finds or creates each one
+  filter_values?: Record<string, string[]>; // custom filters: {filter slug: [option slug]}
 }
 
 export function adminListProblems(opts?: { limit?: number; offset?: number; status?: string }) {
@@ -504,6 +541,9 @@ export interface AdminProblemDetail extends AdminProblem {
   testbench_sv: string;
   reference_sv: string;
   last_validation: ValidationResult | null;
+  filter_values: Record<string, string[]>;
+  /** Names of required filters this problem still has no value for; blocks publishing. */
+  missing_required_filters: string[];
 }
 
 export function adminGetProblem(id: string) {
@@ -522,4 +562,62 @@ export function adminUnpublish(id: string) {
 
 export function adminSummary() {
   return request<{ total: number; by_status: Record<string, number> }>("/api/admin/problems/summary");
+}
+
+// ── admin: filters ─────────────────────────────────────────────────────
+export interface AdminFilterOption extends FilterOption {
+  /** Problems of any status carrying this option. */
+  usage: number;
+}
+
+export interface AdminFilter extends Omit<FilterDef, "options"> {
+  active: boolean;
+  /** Problems of any status with at least one value. */
+  usage_problems: number;
+  options: AdminFilterOption[];
+}
+
+export interface FilterCreatePayload {
+  name: string;
+  icon: string;
+  selection: FilterSelection;
+  required: boolean;
+  active: boolean;
+  options: Array<{ label: string; icon: string | null }>;
+}
+
+export interface FilterUpdatePayload {
+  name?: string;
+  icon?: string;
+  selection?: FilterSelection;
+  required?: boolean;
+  active?: boolean;
+}
+
+export function adminListFilters() {
+  return request<AdminFilter[]>("/api/admin/filters");
+}
+export function adminCreateFilter(payload: FilterCreatePayload) {
+  return request<AdminFilter>("/api/admin/filters", { method: "POST", body: JSON.stringify(payload) });
+}
+export function adminUpdateFilter(id: string, payload: FilterUpdatePayload) {
+  return request<AdminFilter>(`/api/admin/filters/${id}`, { method: "PATCH", body: JSON.stringify(payload) });
+}
+export function adminDeleteFilter(id: string, confirm = false) {
+  return request<void>(`/api/admin/filters/${id}${confirm ? "?confirm=true" : ""}`, { method: "DELETE" });
+}
+export function adminReorderFilters(ids: string[]) {
+  return request<AdminFilter[]>("/api/admin/filters/order", { method: "PUT", body: JSON.stringify({ ids }) });
+}
+export function adminAddOption(filterId: string, option: { label: string; icon: string | null }) {
+  return request<AdminFilter>(`/api/admin/filters/${filterId}/options`, { method: "POST", body: JSON.stringify(option) });
+}
+export function adminUpdateOption(optionId: string, patch: { label?: string; icon?: string | null }) {
+  return request<AdminFilter>(`/api/admin/filters/options/${optionId}`, { method: "PATCH", body: JSON.stringify(patch) });
+}
+export function adminDeleteOption(optionId: string, confirm = false) {
+  return request<AdminFilter>(`/api/admin/filters/options/${optionId}${confirm ? "?confirm=true" : ""}`, { method: "DELETE" });
+}
+export function adminReorderOptions(filterId: string, ids: string[]) {
+  return request<AdminFilter>(`/api/admin/filters/${filterId}/options/order`, { method: "PUT", body: JSON.stringify({ ids }) });
 }

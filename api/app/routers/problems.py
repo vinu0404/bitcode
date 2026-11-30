@@ -1,15 +1,16 @@
-from fastapi import APIRouter, Depends, Query
-from sqlalchemy import String, cast, func, or_
+from fastapi import APIRouter, Depends, Query, Request
+from sqlalchemy import String, cast, or_
 from sqlalchemy.orm import Session, selectinload
 
 from app.deps import get_current_user, get_db
 from app.errors import NotFoundError
-from app.models.problem import Problem, ProblemKind, ProblemStatus, Topic
+from app.models.problem import Problem, ProblemStatus
 from app.models.submission import Result, Submission, SubmitMode
 from app.models.user import User
 from app.pagination import Pagination, pagination
 from app.schemas.page import Page
 from app.schemas.problem import ProblemDetail, ProblemListItem, SubmissionListItem, TestCaseOut
+from app.services.filters import apply_filters, load_filters, parse_params
 from app.services.progress import (
     get_acceptance,
     get_attempted_problem_ids,
@@ -22,28 +23,23 @@ router = APIRouter(prefix="/api/problems", tags=["problems"])
 
 @router.get("", response_model=Page[ProblemListItem])
 def list_problems(
-    kind: str | None = Query(None, pattern="^(combinational|sequential)$"),
-    difficulty: str | None = Query(None, pattern="^(easy|medium|hard)$"),
-    language: str | None = Query(None, pattern="^(sv|v)$"),
+    request: Request,
     status: str | None = Query(None, pattern="^(solved|attempted|new)$"),
-    topic: str | None = None,  # topic slug or name
     q: str | None = None,  # title or number
     page: Pagination = Depends(pagination),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> Page[ProblemListItem]:
+    """Filters are data, not code: each active or inactive filter an admin has
+    defined is a query-string key named after its slug, e.g.
+    `?difficulty=easy,medium&kind=sequential&skill=fsm`. Options of one filter
+    OR together; different filters AND together."""
     # selectinload, not joinedload, for `topics`: a many-to-many collection
     # on many parent rows. joinedload would repeat each problem once per
     # topic before the ORM dedupes; selectinload adds one IN query instead.
     query = db.query(Problem).filter(Problem.status == ProblemStatus.published).options(selectinload(Problem.topics))
-    if kind:
-        query = query.filter(Problem.kind == ProblemKind(kind))
-    if difficulty:
-        query = query.filter(Problem.difficulty == difficulty)
-    if language:
-        query = query.filter(Problem.language == language)
-    if topic:
-        query = query.filter(Problem.topics.any(or_(Topic.slug == topic, func.lower(Topic.name) == topic.strip().lower())))
+    filters = load_filters(db)
+    query = apply_filters(query, filters, parse_params({k: request.query_params.getlist(k) for k in request.query_params}, filters))
     if q:
         q = q.strip()
         # Plain ILIKE: the catalogue is admin-curated and small, so a trigram

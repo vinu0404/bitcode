@@ -11,6 +11,7 @@ from app.engine.stub import build_starter_code
 from app.engine.validate import run_gate
 from app.engine.types import Port, ProblemSpec, TestMeta
 from app.errors import AppError, ConflictError, NotFoundError
+from app.models.filter import FilterOption
 from app.models.problem import Problem, ProblemAsset, ProblemKind, ProblemStatus, ProblemTest, ProblemValidation, Topic
 from app.models.user import User
 from app.pagination import Pagination, pagination
@@ -25,6 +26,7 @@ from app.schemas.admin import (
     ValidationOut,
 )
 from app.schemas.page import Page
+from app.services.filters import custom_values_of, missing_required, resolve_problem_values, set_problem_values, sync_topic_option
 
 router = APIRouter(prefix="/api/admin/problems", tags=["admin"], dependencies=[Depends(require_admin)])
 
@@ -49,6 +51,7 @@ def _resolve_topics(db: Session, names: list[str]) -> list[Topic]:
             topic = Topic(slug=slug, name=name)
             db.add(topic)
             db.flush()
+        sync_topic_option(db, topic)
         resolved.append(topic)
     return resolved
 
@@ -63,7 +66,12 @@ def _get_or_404(db: Session, problem_id: str) -> Problem:
     # multiplies anything.
     problem = (
         db.query(Problem)
-        .options(joinedload(Problem.asset), selectinload(Problem.tests), selectinload(Problem.topics))
+        .options(
+            joinedload(Problem.asset),
+            selectinload(Problem.tests),
+            selectinload(Problem.topics),
+            selectinload(Problem.filter_options).joinedload(FilterOption.filter),
+        )
         .filter(Problem.id == problem_id)
         .first()
     )
@@ -103,6 +111,7 @@ def list_all(
 
 @router.post("", response_model=AdminProblemOut, status_code=201)
 def create_problem(body: ProblemCreate, db: Session = Depends(get_db), admin: User = Depends(require_admin)) -> Problem:
+    values = resolve_problem_values(db, body.filter_values)  # validate before anything is written
     if db.query(Problem).filter(Problem.slug == body.slug).first():
         raise ConflictError(f"A problem with slug '{body.slug}' already exists.")
     number = body.number or (db.query(func.max(Problem.number)).scalar() or 0) + 1
@@ -146,6 +155,7 @@ def create_problem(body: ProblemCreate, db: Session = Depends(get_db), admin: Us
             )
         )
     problem.topics = _resolve_topics(db, body.topics)
+    set_problem_values(problem, values)
     db.commit()
     db.refresh(problem)
     return problem
@@ -161,6 +171,7 @@ def update_problem(problem_id: str, body: ProblemUpdate, db: Session = Depends(g
     problem = _get_or_404(db, problem_id)
 
     fields = body.model_dump(exclude_unset=True)
+    values = resolve_problem_values(db, fields.pop("filter_values") or {}) if "filter_values" in fields else None
     if "ports" in fields:
         problem.interface = {**problem.interface, "ports": [p.model_dump() if hasattr(p, "model_dump") else p for p in fields.pop("ports")]}
     if "banned_tasks" in fields:
@@ -176,6 +187,8 @@ def update_problem(problem_id: str, body: ProblemUpdate, db: Session = Depends(g
         problem.order_index = fields["number"]
     if "topics" in fields:
         problem.topics = _resolve_topics(db, fields.pop("topics"))
+    if values is not None:
+        set_problem_values(problem, values)
     if "kind" in fields:
         problem.kind = ProblemKind(fields.pop("kind"))
     if "reset_sync" in fields or "reset_active_high" in fields:
@@ -233,6 +246,8 @@ def get_one(problem_id: str, db: Session = Depends(get_db)) -> AdminProblemDetai
         last_validation=(
             {"ok": last.ok, "ref_score": last.ref_score, "stub_score": last.stub_score, "log": last.log or ""} if last else None
         ),
+        filter_values=custom_values_of(problem),
+        missing_required_filters=missing_required(db, problem),
     )
 
 
@@ -293,6 +308,9 @@ def publish(problem_id: str, db: Session = Depends(get_db)) -> Problem:
     problem = _get_or_404(db, problem_id)
     if problem.status != ProblemStatus.validated:
         raise ConflictError("Problem must pass validation before it can be published.")
+    missing = missing_required(db, problem)
+    if missing:
+        raise ConflictError(f"Choose a value for {', '.join(missing)} before publishing.", code="required_filter_missing")
     problem.status = ProblemStatus.published
     db.commit()
     db.refresh(problem)

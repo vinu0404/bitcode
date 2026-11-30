@@ -25,12 +25,14 @@ export function Segmented<T extends string>({
   onChange,
   label,
   id,
+  disabled,
 }: {
   options: Array<{ value: T; label: string; icon?: ReactNode }>;
   value: T;
   onChange: (v: T) => void;
   label: string;
   id?: string;
+  disabled?: boolean;
 }) {
   const { refs, onKeyDown } = useRovingKeys(
     options.map((o) => o.value),
@@ -42,7 +44,8 @@ export function Segmented<T extends string>({
       id={id}
       role="radiogroup"
       aria-label={label}
-      onKeyDown={onKeyDown}
+      aria-disabled={disabled || undefined}
+      onKeyDown={disabled ? undefined : onKeyDown}
       style={{ display: "inline-flex", padding: 3, gap: 2, borderRadius: "var(--r-sm)", border: "1px solid var(--border-strong)", background: "var(--bg-sunken)" }}
     >
       {options.map((o, i) => {
@@ -57,6 +60,7 @@ export function Segmented<T extends string>({
             role="radio"
             aria-checked={on}
             tabIndex={on ? 0 : -1}
+            disabled={disabled}
             onClick={() => onChange(o.value)}
             className={on ? "bc-seg bc-seg-on" : "bc-seg"}
           >

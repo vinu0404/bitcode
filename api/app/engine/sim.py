@@ -9,6 +9,7 @@ it is still untrusted input, and this is the one place that matters.
 
 from __future__ import annotations
 
+import os
 import re
 import resource
 import shutil
@@ -41,6 +42,20 @@ def _set_rlimits() -> None:
     resource.setrlimit(resource.RLIMIT_AS, (mem_bytes, mem_bytes))
     resource.setrlimit(resource.RLIMIT_FSIZE, (8 * 1024 * 1024, 8 * 1024 * 1024))
     resource.setrlimit(resource.RLIMIT_NPROC, (32, 32))
+
+
+def sandbox_env(job_dir: Path | str) -> dict[str, str]:
+    """The only environment a simulator process gets. Everything else in the
+    server's environment (DATABASE_URL, OPENAI_API_KEY, JWT_SECRET, the
+    Supabase keys) stays out of reach of student code, so even a surprise
+    way of running a command inside iverilog or vvp finds no secrets."""
+    return {
+        "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"),
+        "HOME": str(job_dir),
+        "TMPDIR": str(job_dir),
+        "LANG": "C.UTF-8",
+        "LC_ALL": "C.UTF-8",
+    }
 
 
 def _truncate(text: str) -> str:
@@ -80,6 +95,7 @@ class SandboxRun:
             proc = subprocess.run(
                 [settings.iverilog_bin, "-g2012", "-Wall", "-Wno-timescale", "-o", str(out_path), *sorted(self.files.keys())],
                 cwd=self.job_dir,
+                env=sandbox_env(self.job_dir),
                 timeout=settings.sim_compile_timeout,
                 capture_output=True,
                 text=True,
@@ -112,6 +128,7 @@ class SandboxRun:
             proc = subprocess.run(
                 [settings.vvp_bin, str(vvp_path)],
                 cwd=self.job_dir,
+                env=sandbox_env(self.job_dir),
                 timeout=settings.sim_run_timeout,
                 preexec_fn=_set_rlimits,
                 capture_output=True,

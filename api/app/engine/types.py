@@ -165,3 +165,4 @@ class TestsRunResult:
     waveform: Waveform | None = None
     duration_ms: int = 0
     verdict_word: str = ""  # PASSED | WRONG ANSWER | COMPILE ERROR | TIME LIMIT | RUNTIME ERROR
+    transcript: str = ""  # plain-text log of this run, safe to download; see grader.render_transcript

@@ -21,6 +21,7 @@ from app.engine import vcdparse
 from app.engine.score import score_submission
 from app.engine.static_check import static_check
 import re
+from datetime import datetime, timezone
 
 from app.engine.types import (
     CompileResult,
@@ -233,6 +234,53 @@ def _cut_waveform(wave: Waveform, spec: ProblemSpec, cutoff_ns: float | None) ->
     return Waveform(end_time=end, signals=out)
 
 
+def render_transcript(spec: ProblemSpec, result: TestsRunResult) -> str:
+    """A plain-text log of one Run, for the Transcript view and the download.
+
+    Built only from the console lines that already passed the visible-test
+    filter, never from the simulator's raw output, so it cannot contain a
+    `##TEST` line, a hidden test's id, purpose or expected value, or any
+    hidden stimulus. Messages that point into the hidden test bench are
+    counted, not quoted.
+    """
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    out = ["Bitcode run transcript", f"Module: {spec.module}", f"Generated: {stamp}", ""]
+
+    compiler = [c for c in result.console if c.source == "CC"]
+    rejected_early = not result.compile.ok and result.compile.duration_ms == 0 and len(compiler) == 1
+    if rejected_early:
+        out.append("# Rejected before compiling")
+    else:
+        out.append("# iverilog -g2012 -Wall -Wno-timescale -o sim.vvp student.sv tb.sv")
+    hidden_messages = 0
+    for c in compiler:
+        if c.text.startswith("Test bench:"):
+            hidden_messages += 1
+            continue
+        where = f"student.sv:{c.line}: " if c.line else ""
+        out.append(f"{c.level.upper():5} {where}{c.text}")
+    if hidden_messages:
+        noun = "message" if hidden_messages == 1 else "messages"
+        out.append(f"NOTE  {hidden_messages} compiler {noun} about the test bench not shown")
+
+    if result.ran:
+        out += ["", "# vvp sim.vvp"]
+        for c in result.console:
+            if c.source in ("TB", "SIM"):
+                out.append(f"[{c.time:>8}] {c.level.upper():5} {c.text}")
+        passed = sum(1 for o in result.tests if o.status == "PASS")
+        out += ["", f"Visible tests passed: {passed} of {len(result.tests)}"]
+    out += [f"Result: {result.verdict_word or 'UNKNOWN'}"]
+    if result.duration_ms:
+        out.append(f"Simulation time: {result.duration_ms}ms")
+    return "\n".join(out) + "\n"
+
+
+def _with_transcript(spec: ProblemSpec, result: TestsRunResult) -> TestsRunResult:
+    result.transcript = render_transcript(spec, result)
+    return result
+
+
 def run_visible_tests(spec: ProblemSpec, code: str) -> TestsRunResult:
     """Powers Run: executes the problem's real testbench against the
     student's design but reports only the visible tests.
@@ -250,13 +298,13 @@ def run_visible_tests(spec: ProblemSpec, code: str) -> TestsRunResult:
     if reject_reason:
         m = re.match(r"^Line (\d+):", reject_reason)
         console = [ConsoleLine("0ms", "CC", "error", reject_reason, line=int(m.group(1)) if m else None)]
-        return TestsRunResult(
+        return _with_transcript(spec, TestsRunResult(
             compile=CompileResult(ok=False, errors=reject_reason),
             ran=False,
             timed_out=False,
             console=console,
             verdict_word="COMPILE ERROR",
-        )
+        ))
 
     top = sim.testbench_top_module(spec.testbench_sv, spec.module) or "tb"
     tb = sim.instrument_testbench(spec.testbench_sv, top)
@@ -267,9 +315,9 @@ def run_visible_tests(spec: ProblemSpec, code: str) -> TestsRunResult:
     )
     console = _compile_console(compile_result)
     if not compile_result.ok:
-        return TestsRunResult(
+        return _with_transcript(spec, TestsRunResult(
             compile=compile_result, ran=False, timed_out=False, console=console, verdict_word="COMPILE ERROR"
-        )
+        ))
 
     declared = {t.test_id: (t.category, t.purpose) for t in visible}
     outcomes, _saw_done = sim.parse_tests(stdout, declared, ns_per_unit)
@@ -317,7 +365,7 @@ def run_visible_tests(spec: ProblemSpec, code: str) -> TestsRunResult:
     else:
         word = "WRONG ANSWER"
 
-    return TestsRunResult(
+    return _with_transcript(spec, TestsRunResult(
         compile=compile_result,
         ran=True,
         timed_out=run_timed_out,
@@ -326,4 +374,4 @@ def run_visible_tests(spec: ProblemSpec, code: str) -> TestsRunResult:
         waveform=waveform,
         duration_ms=duration_ms,
         verdict_word=word,
-    )
+    ))

@@ -4,11 +4,14 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import type { ConsoleLine, GradeResponse, TestStatus, Waveform } from "@/lib/api";
 import { pad2 } from "@/lib/meta";
+import { useToast } from "@/components/bc/Toasts";
 import Tabs from "@/components/bc/Tabs";
 import { EmptyState, TraceLoader } from "@/components/bc/States";
 import { STATUS_META, StatusTag, testStatusKind, verdictKind, type StatusKind } from "@/components/bc/Status";
 import WaveformViewer, { type WaveFocus } from "@/components/bc/WaveformViewer";
 import Button, { PlayIcon } from "@/components/ui/Button";
+import { downloadText, stamp, waveformToVcd } from "@/lib/download";
+import { Download, Copy } from "lucide-react";
 
 export type ResultsTab = "tests" | "console" | "waveform";
 
@@ -32,6 +35,8 @@ export interface ResultsModel {
   rows: TestRow[];
   durationMs?: number;
   console: ConsoleLine[];
+  /** Plain-text log of a Run (visible tests only); not available for a Submit. */
+  transcript?: string;
   note?: string;
   ai?: GradeResponse["ai_feedback"];
   seq: number; // bumps on every new result, to replay the reveal
@@ -86,6 +91,7 @@ export default function ResultsPane({
   collapsed,
   onToggleCollapsed,
   fileName,
+  slug,
   onRun,
   onRetry,
 }: {
@@ -102,6 +108,7 @@ export default function ResultsPane({
   collapsed: boolean;
   onToggleCollapsed: () => void;
   fileName: string;
+  slug: string;
   onRun: () => void;
   onRetry: () => void;
 }) {
@@ -172,7 +179,7 @@ export default function ResultsPane({
                 <TestsTab model={model} revealed={revealed} passed={passed} onShowInWaveform={waveform ? onShowInWaveform : undefined} onRetry={onRetry} mod={mod} />
               )}
               {tab === "console" && (
-                <ConsoleTab lines={model.console} running={model.phase === "running"} onRevealLine={onRevealLine} errors={consoleErrors} fileName={fileName} onRun={onRun} mod={mod} />
+                <ConsoleTab lines={model.console} transcript={model.transcript} waveform={waveform} slug={slug} seq={model.seq} running={model.phase === "running"} onRevealLine={onRevealLine} errors={consoleErrors} fileName={fileName} onRun={onRun} mod={mod} />
               )}
               {tab === "waveform" &&
                 (waveform ? (
@@ -384,6 +391,10 @@ function Diff({ exp, got }: { exp: string; got: string }) {
 
 function ConsoleTab({
   lines,
+  transcript,
+  waveform,
+  slug,
+  seq,
   running,
   onRevealLine,
   errors,
@@ -392,6 +403,10 @@ function ConsoleTab({
   mod,
 }: {
   lines: ConsoleLine[];
+  transcript?: string;
+  waveform: Waveform | null;
+  slug: string;
+  seq: number;
   running: boolean;
   onRevealLine: (line: number) => void;
   errors: number;
@@ -399,8 +414,13 @@ function ConsoleTab({
   onRun: () => void;
   mod: string;
 }) {
+  const [view, setView] = useState<"messages" | "transcript">("messages");
+  const toast = useToast();
+  useEffect(() => {
+    if (!transcript) setView("messages");
+  }, [transcript, seq]);
   if (running) return <TraceLoader label="Compiling and simulating" />;
-  if (!lines.length) return <EmptyState
+  if (!lines.length && !transcript) return <EmptyState
         title="Console is empty"
         body="Messages about your code appear here after a Run: errors with the line they point at, and each check as it passes."
         action={
@@ -409,8 +429,55 @@ function ConsoleTab({
           </Button>
         }
       />;
+  const base = `${slug}-run-${stamp()}`;
+  const saveTranscript = () => transcript && downloadText(`${base}.txt`, transcript);
+  const saveWaveform = () => waveform && downloadText(`${base}.vcd`, waveformToVcd(waveform, slug), "text/x-vcd");
+  const copyTranscript = async () => {
+    try {
+      await navigator.clipboard.writeText(transcript ?? "");
+      toast({ kind: "success", title: "Copied", body: "The transcript is on your clipboard." });
+    } catch {
+      toast({ kind: "warn", title: "Could not copy", body: "Your browser blocked clipboard access. Use Download instead." });
+    }
+  };
   return (
-    <div className="no-grain mono" role="log" aria-label={`Console, ${errors} errors`} style={{ fontSize: 13, lineHeight: 1.6, padding: "8px 0", background: "var(--bg-sunken)", minHeight: "100%" }}>
+    <div style={{ minHeight: "100%", background: "var(--bg-sunken)" }}>
+      <div className="bc-console-bar">
+        {transcript ? (
+          <div role="group" aria-label="Console view" className="bc-console-toggle">
+            {(["messages", "transcript"] as const).map((v) => (
+              <button key={v} type="button" aria-pressed={view === v} className={view === v ? "bc-console-opt bc-console-opt-on" : "bc-console-opt"} onClick={() => setView(v)}>
+                {v === "messages" ? "Messages" : "Transcript"}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <span />
+        )}
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          {transcript && view === "transcript" && (
+            <Button variant="ghost" size="sm" onClick={copyTranscript} icon={<Copy size={13} aria-hidden />}>
+              Copy
+            </Button>
+          )}
+          {transcript && (
+            <Button variant="secondary" size="sm" onClick={saveTranscript} icon={<Download size={13} aria-hidden />}>
+              Download transcript (.txt)
+            </Button>
+          )}
+          {waveform && (
+            <Button variant="secondary" size="sm" onClick={saveWaveform} icon={<Download size={13} aria-hidden />}>
+              Download waveform (.vcd)
+            </Button>
+          )}
+        </div>
+      </div>
+      {view === "transcript" && transcript ? (
+        <pre className="no-grain mono bc-transcript" aria-label="Run transcript" tabIndex={0}>
+          {transcript}
+        </pre>
+      ) : (
+    <div className="no-grain mono" role="log" aria-label={`Console, ${errors} errors`} style={{ fontSize: 13, lineHeight: 1.6, padding: "8px 0", background: "var(--bg-sunken)" }}>
       {lines.map((l, i) => (
         <div
           key={i}
@@ -439,6 +506,8 @@ function ConsoleTab({
           </span>
         </div>
       ))}
+    </div>
+      )}
     </div>
   );
 }
