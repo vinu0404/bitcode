@@ -160,7 +160,7 @@ export function getMe() {
 }
 
 // ── types ───────────────────────────────────────────────────────────────
-export type Domain = "vlsi" | "embedded" | "communication" | "others";
+export type Kind = "combinational" | "sequential";
 export type Difficulty = "easy" | "medium" | "hard";
 export type Language = "sv" | "v";
 export type ProblemStatus = "solved" | "attempted" | "new";
@@ -186,10 +186,9 @@ export interface ProblemListItem {
   slug: string;
   number: number;
   title: string;
-  domain: Domain;
   language: Language;
   difficulty: Difficulty;
-  kind: string;
+  kind: Kind;
   status: ProblemStatus;
   acceptance: number | null;
   topics: Topic[];
@@ -207,10 +206,9 @@ export interface ProblemDetail {
   slug: string;
   number: number;
   title: string;
-  domain: Domain;
   language: Language;
   difficulty: Difficulty;
-  kind: string;
+  kind: Kind;
   statement_md: string;
   starter_code: string;
   interface: { module: string; ports: Port[] };
@@ -314,7 +312,8 @@ export interface Page<T> {
 
 export interface ProblemFilters {
   q?: string;
-  domain?: Domain;
+  kind?: Kind;
+  topic?: string;
   difficulty?: Difficulty;
   language?: Language;
   status?: ProblemStatus;
@@ -366,7 +365,7 @@ export interface MeStats {
   total_problems: number;
   total_submissions: number;
   by_difficulty: Array<{ difficulty: Difficulty; solved: number; total: number }>;
-  by_domain: Array<{ domain: Domain; solved: number; total: number }>;
+  by_kind: Array<{ kind: Kind; solved: number; total: number }>;
   by_topic: Array<{ topic: Topic; solved: number; total: number }>;
   heatmap: Array<{ date: string; solved: number; submissions: number }>;
   current_streak: number;
@@ -382,7 +381,6 @@ export interface AdminProblem {
   slug: string;
   number: number;
   title: string;
-  domain: Domain;
   language: Language;
   difficulty: string;
   kind: string;
@@ -405,7 +403,6 @@ export interface ProblemCreatePayload {
   slug: string;
   number?: number;
   title: string;
-  domain: Domain;
   language: Language;
   hints: string[];
   difficulty: string;
@@ -462,8 +459,8 @@ export function adminPublish(id: string) {
 // ── public (no login) ──────────────────────────────────────────────────
 export interface PublicCatalogue {
   total: number;
-  by_domain: Partial<Record<Domain, number>>;
-  items: Array<{ slug: string; number: number; title: string; difficulty: Difficulty; domain: Domain }>;
+  by_kind: Partial<Record<Kind, number>>;
+  items: Array<{ slug: string; number: number; title: string; difficulty: Difficulty; kind: Kind; language: Language }>;
 }
 export function getCatalogue(limit = 4) {
   return request<PublicCatalogue>(`/api/public/catalogue?limit=${limit}`);
@@ -477,12 +474,12 @@ export interface MeRecent {
     slug: string;
     number: number;
     title: string;
-    domain: Domain;
+    kind: Kind;
     verdict_word: VerdictWord | "";
     passed: number | null;
     total: number | null;
   }>;
-  next_up: { slug: string; number: number; title: string; domain: Domain; difficulty: Difficulty; status: "attempted" | "new" } | null;
+  next_up: { slug: string; number: number; title: string; kind: Kind; difficulty: Difficulty; status: "attempted" | "new" } | null;
 }
 export function getMyRecent(limit = 5) {
   return request<MeRecent>(`/api/me/recent?limit=${limit}`);

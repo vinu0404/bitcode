@@ -2,7 +2,6 @@
   "slug": "mux4to1",
   "number": 3,
   "title": "Build a 4-to-1 multiplexer",
-  "domain": "vlsi",
   "language": "sv",
   "difficulty": "easy",
   "kind": "combinational",

@@ -4,14 +4,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
-import { DifficultySignal, DomainBadge } from "@/components/bc/Marks";
+import { DifficultySignal, KindChip, LanguageChip } from "@/components/bc/Marks";
 import { EmptyState, TraceLoader } from "@/components/bc/States";
 import { useToast } from "@/components/bc/Toasts";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import Pager from "@/components/ui/Pager";
-import { adminListProblems, adminPublish, adminSummary, adminUnpublish, adminValidate, type AdminProblem } from "@/lib/api";
-import { padNumber } from "@/lib/domains";
+import { adminListProblems, adminPublish, adminSummary, adminUnpublish, adminValidate, type AdminProblem, type Kind } from "@/lib/api";
+import { padNumber } from "@/lib/meta";
 import { describeError } from "@/lib/errors";
 
 const STATUSES = [
@@ -137,7 +137,8 @@ function AdminList() {
                 </span>
               </Link>
               <span className="bc-admin-meta">
-                <DomainBadge domain={p.domain} />
+                <KindChip kind={p.kind as Kind} />
+                <LanguageChip language={p.language} />
                 <DifficultySignal difficulty={p.difficulty as "easy" | "medium" | "hard"} />
               </span>
               <Badge tone={TONE[p.status] ?? "neutral"}>{p.status}</Badge>

@@ -9,8 +9,8 @@ class DifficultyBucket(BaseModel):
     total: int
 
 
-class DomainBucket(BaseModel):
-    domain: str  # vlsi | embedded | communication | others
+class KindBucket(BaseModel):
+    kind: str  # combinational | sequential
     solved: int
     total: int
 
@@ -33,7 +33,7 @@ class MeStats(BaseModel):
     total_problems: int
     total_submissions: int
     by_difficulty: list[DifficultyBucket]
-    by_domain: list[DomainBucket]  # all four domains, in domain order, even when empty
+    by_kind: list[KindBucket]  # combinational then sequential, even when empty
     by_topic: list[TopicBucket]
     heatmap: list[HeatmapDay]  # one entry per day, oldest first, whole weeks ending on today's week
     current_streak: int  # consecutive days with at least one submit

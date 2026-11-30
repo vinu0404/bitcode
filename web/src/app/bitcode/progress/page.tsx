@@ -12,9 +12,9 @@ import DecryptedText from "@/components/reactbits/DecryptedText";
 import Button, { ArrowIcon } from "@/components/ui/Button";
 import ProgressBar from "@/components/ui/ProgressBar";
 import { getMyRecent, getMyStats, type MeRecent, type MeStats } from "@/lib/api";
-import { DomainBadge } from "@/components/bc/Marks";
+import { KindChip } from "@/components/bc/Marks";
 import { StatusTag, verdictKind } from "@/components/bc/Status";
-import { DOMAINS, pad2, padNumber } from "@/lib/domains";
+import { KIND_LABEL, pad2, padNumber } from "@/lib/meta";
 import { useRequireAuth } from "@/lib/useRequireAuth";
 
 const label: React.CSSProperties = {
@@ -99,8 +99,8 @@ function Body({ s, r }: { s: MeStats; r?: MeRecent }) {
         <Panel>
           <EmptyState
             title="Nothing to chart yet"
-            body="Submit your first design and this page fills in: the days you practised, your streak, and how far you are in each domain."
-            channel="var(--pass)"
+            body="Submit your first design and this page fills in: the days you practised, your streak, and how far you are in each type of problem."
+            accent="var(--pass)"
             minHeight={300}
             action={
               r?.next_up ? (
@@ -168,8 +168,8 @@ function Body({ s, r }: { s: MeStats; r?: MeRecent }) {
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))", gap: 24 }}>
         <Panel>
-          <PanelHead title="By domain" right={<span style={label}>One period per problem</span>} />
-          <ChannelTraces rows={s.by_domain} />
+          <PanelHead title="By type" right={<span style={label}>One period per problem</span>} />
+          <TypeTraces rows={s.by_kind} />
         </Panel>
         <Panel>
           <PanelHead title="By difficulty" />
@@ -366,14 +366,13 @@ function Heatmap({ days }: { days: MeStats["heatmap"] }) {
   );
 }
 
-/** One clock period per problem in the domain: a high pulse for each
- * solved problem, low for the rest. Empty domains show a dashed flat line. */
-function ChannelTraces({ rows }: { rows: MeStats["by_domain"] }) {
+/** One clock period per problem of a type: a high pulse for each solved
+ * problem, low for the rest. A type with no problems shows a dashed flat line. */
+function TypeTraces({ rows }: { rows: MeStats["by_kind"] }) {
   const W = 300, H = 26, hi = 5, lo = H - 5;
   return (
     <div>
       {rows.map((r) => {
-        const ch = DOMAINS[r.domain];
         const n = Math.max(r.total, 1);
         const step = W / n;
         let d = `M0 ${lo}`;
@@ -384,15 +383,15 @@ function ChannelTraces({ rows }: { rows: MeStats["by_domain"] }) {
         }
         if (r.total === 0) d = `M0 ${H / 2}H${W}`;
         return (
-          <div key={r.domain} style={{ display: "grid", gridTemplateColumns: "150px minmax(0, 1fr) 72px", alignItems: "center", gap: 16, padding: "14px 24px", borderBottom: "1px solid var(--border)" }}>
-            <span className="mono" style={{ fontSize: 12, fontWeight: 600, color: r.total ? ch.text : "var(--fg-faint)" }}>
-              {ch.label}
+          <div key={r.kind} style={{ display: "grid", gridTemplateColumns: "150px minmax(0, 1fr) 72px", alignItems: "center", gap: 16, padding: "14px 24px", borderBottom: "1px solid var(--border)" }}>
+            <span className="mono" style={{ fontSize: 12, fontWeight: 600, color: r.total ? "var(--fg)" : "var(--fg-faint)" }}>
+              {KIND_LABEL[r.kind]}
             </span>
             <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={{ width: "100%", height: H }} aria-hidden>
               <motion.path
                 d={d}
                 fill="none"
-                stroke={r.total ? ch.fill : "var(--fg-faint)"}
+                stroke={r.total ? "var(--action)" : "var(--fg-faint)"}
                 strokeWidth={1.5}
                 strokeDasharray={r.total ? undefined : "4 4"}
                 vectorEffect="non-scaling-stroke"
@@ -402,7 +401,7 @@ function ChannelTraces({ rows }: { rows: MeStats["by_domain"] }) {
               />
             </svg>
             <span className="mono tnum" style={{ fontSize: 13, textAlign: "right", color: r.total ? "var(--fg)" : "var(--fg-faint)" }}>
-              {r.total ? `${pad2(r.solved)} / ${pad2(r.total)}` : "SOON"}
+              {r.total ? `${pad2(r.solved)} / ${pad2(r.total)}` : "NONE"}
             </span>
           </div>
         );
@@ -418,20 +417,19 @@ function NextUpCard({ next, allDone }: { next: MeRecent["next_up"]; allDone: boo
     return (
       <Panel>
         <EmptyState
-          channel="var(--pass)"
+          accent="var(--pass)"
           title={allDone ? "Every problem solved" : "Nothing queued"}
-          body={allDone ? "That is the whole catalogue. New domains are on the way." : "New problems appear here as they are published."}
+          body={allDone ? "That is the whole catalogue. New problems are on the way." : "New problems appear here as they are published."}
           minHeight={220}
         />
       </Panel>
     );
   }
-  const ch = DOMAINS[next.domain];
   return (
-    <Link href={`/bitcode/${next.slug}`} className="bc-next" style={{ ["--row-ch" as string]: ch.fill }}>
+    <Link href={`/bitcode/${next.slug}`} className="bc-next">
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
         <span style={label}>{next.status === "attempted" ? "Pick up where you left off" : "Next up"}</span>
-        <DomainBadge domain={next.domain} />
+        <KindChip kind={next.kind} />
       </div>
       <div>
         <div className="mono tnum" style={{ fontSize: 13, color: "var(--fg-muted)" }}>
@@ -460,7 +458,7 @@ function timeAgo(iso: string): string {
 
 function RecentList({ items }: { items: MeRecent["recent"] }) {
   if (!items.length) {
-    return <EmptyState channel="var(--ch3)" title="No attempts yet" body="Each time you submit, it shows up here with its result." minHeight={200} />;
+    return <EmptyState accent="var(--ch3)" title="No attempts yet" body="Each time you submit, it shows up here with its result." minHeight={200} />;
   }
   return (
     <div>
@@ -469,7 +467,6 @@ function RecentList({ items }: { items: MeRecent["recent"] }) {
           key={it.submission_id}
           href={`/bitcode/${it.slug}`}
           className="bc-recent"
-          style={{ ["--row-ch" as string]: DOMAINS[it.domain].fill }}
         >
           <StatusTag kind={verdictKind(it.verdict_word)} word={it.verdict_word || "SUBMITTED"} />
           <span style={{ minWidth: 0 }}>

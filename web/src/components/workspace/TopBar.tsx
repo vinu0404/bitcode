@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Language, ProblemDetail } from "@/lib/api";
-import { DOMAINS, LANGUAGE_NAME, padNumber } from "@/lib/domains";
+import { LANGUAGE_NAME, padNumber } from "@/lib/meta";
 import { markTransitionReady, navigateWithTransition, vtName } from "@/lib/viewTransition";
-import { DifficultySignal, DomainBadge } from "@/components/bc/Marks";
+import { DifficultySignal, KindChip } from "@/components/bc/Marks";
 import Button, { ArrowIcon, PlayIcon } from "@/components/ui/Button";
 
 function Timer() {
@@ -68,14 +68,13 @@ export default function TopBar({
   pulse: number; // bump to play the all-pass pulse along the strip
   compact: boolean;
 }) {
-  const ch = DOMAINS[problem.domain];
   const router = useRouter();
   // The number and title are on screen: let a morph from the list run.
   useEffect(() => markTransitionReady(), []);
   return (
     <header style={{ flex: "none", position: "relative" }}>
-      {/* the 3px domain strip at the very top; an all-pass sends one white pulse along it */}
-      <div style={{ height: 3, background: ch.fill, position: "relative", overflow: "hidden" }}>
+      {/* the 3px accent strip at the very top; an all-pass sends one white pulse along it */}
+      <div style={{ height: 3, background: "var(--action)", position: "relative", overflow: "hidden" }}>
         {pulse > 0 && (
           <span
             key={pulse}
@@ -131,7 +130,7 @@ export default function TopBar({
         </h1>
         {!compact && (
           <>
-            <DomainBadge domain={problem.domain} />
+            <KindChip kind={problem.kind} />
             <DifficultySignal difficulty={problem.difficulty} />
           </>
         )}

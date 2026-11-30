@@ -2,7 +2,6 @@
   "slug": "adder4",
   "number": 2,
   "title": "Build a 4-bit adder with carry",
-  "domain": "vlsi",
   "language": "sv",
   "difficulty": "easy",
   "kind": "combinational",

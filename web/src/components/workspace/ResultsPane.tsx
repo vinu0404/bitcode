@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import type { ConsoleLine, GradeResponse, TestStatus, Waveform } from "@/lib/api";
-import { pad2 } from "@/lib/domains";
+import { pad2 } from "@/lib/meta";
 import Tabs from "@/components/bc/Tabs";
 import { EmptyState, TraceLoader } from "@/components/bc/States";
 import { STATUS_META, StatusTag, testStatusKind, verdictKind, type StatusKind } from "@/components/bc/Status";
@@ -88,7 +88,6 @@ export default function ResultsPane({
   fileName,
   onRun,
   onRetry,
-  channel,
 }: {
   model: ResultsModel;
   tab: ResultsTab;
@@ -105,7 +104,6 @@ export default function ResultsPane({
   fileName: string;
   onRun: () => void;
   onRetry: () => void;
-  channel: string;
 }) {
   // Rows resolve top-down, STAGGER_MS apart, after each new result.
   const [revealed, setRevealed] = useState(model.rows.length);
@@ -174,7 +172,7 @@ export default function ResultsPane({
                 <TestsTab model={model} revealed={revealed} passed={passed} onShowInWaveform={waveform ? onShowInWaveform : undefined} onRetry={onRetry} mod={mod} />
               )}
               {tab === "console" && (
-                <ConsoleTab lines={model.console} running={model.phase === "running"} onRevealLine={onRevealLine} errors={consoleErrors} fileName={fileName} onRun={onRun} mod={mod} channel={channel} />
+                <ConsoleTab lines={model.console} running={model.phase === "running"} onRevealLine={onRevealLine} errors={consoleErrors} fileName={fileName} onRun={onRun} mod={mod} />
               )}
               {tab === "waveform" &&
                 (waveform ? (
@@ -183,7 +181,6 @@ export default function ResultsPane({
                   <TraceLoader label="Simulating" />
                 ) : (
                   <EmptyState
-                    channel={channel}
                     title="No waveform yet"
                     body="Run the visible tests to see every port over time, with the failing stretch marked in red."
                     action={
@@ -224,7 +221,7 @@ function TestsTab({
     return (
       <EmptyState
         tone={e?.kind === "warn" ? "neutral" : "error"}
-        channel={e?.kind === "warn" ? "var(--warn)" : undefined}
+        accent={e?.kind === "warn" ? "var(--warn)" : undefined}
         title={e?.title ?? "Something went wrong"}
         body={e?.body}
         action={
@@ -393,7 +390,6 @@ function ConsoleTab({
   fileName,
   onRun,
   mod,
-  channel,
 }: {
   lines: ConsoleLine[];
   running: boolean;
@@ -402,11 +398,9 @@ function ConsoleTab({
   fileName: string;
   onRun: () => void;
   mod: string;
-  channel: string;
 }) {
   if (running) return <TraceLoader label="Compiling and simulating" />;
   if (!lines.length) return <EmptyState
-        channel={channel}
         title="Console is empty"
         body="Messages about your code appear here after a Run: errors with the line they point at, and each check as it passes."
         action={

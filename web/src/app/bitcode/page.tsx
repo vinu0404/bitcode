@@ -7,13 +7,13 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import AppHeader from "@/components/bc/AppHeader";
 import CommandPalette from "@/components/bc/CommandPalette";
-import { DifficultySignal, DomainBadge, ShortcutChip } from "@/components/bc/Marks";
+import { DifficultySignal, KindChip, ShortcutChip } from "@/components/bc/Marks";
 import { EmptyState, TraceLoader } from "@/components/bc/States";
 import { StatusIcon } from "@/components/bc/Status";
 import Button, { ArrowIcon } from "@/components/ui/Button";
 import Pager from "@/components/ui/Pager";
-import { getProblem, listProblems, type Difficulty, type Domain, type Language, type ProblemFilters, type ProblemListItem, type ProblemStatus } from "@/lib/api";
-import { DOMAIN_ORDER, DOMAINS, LANGUAGE_LABEL, LANGUAGE_NAME, pad2, padNumber } from "@/lib/domains";
+import { getMyStats, getProblem, listProblems, type Difficulty, type Kind, type Language, type ProblemFilters, type ProblemListItem, type ProblemStatus, type Topic } from "@/lib/api";
+import { KIND_LABEL, KIND_ORDER, LANGUAGE_LABEL, LANGUAGE_NAME, pad2, padNumber } from "@/lib/meta";
 import { useHotkeys } from "@/lib/hotkeys";
 import { useRequireAuth } from "@/lib/useRequireAuth";
 import { markTransitionReady, navigateWithTransition, vtName } from "@/lib/viewTransition";
@@ -41,7 +41,8 @@ function ProblemsPageInner() {
   const params = useSearchParams();
 
   const filters: ProblemFilters = {
-    domain: (params.get("domain") as Domain) || undefined,
+    kind: (params.get("kind") as Kind) || undefined,
+    topic: params.get("topic") || undefined,
     difficulty: (params.get("difficulty") as Difficulty) || undefined,
     language: (params.get("language") as Language) || undefined,
     status: (params.get("status") as ProblemStatus) || undefined,
@@ -85,8 +86,13 @@ function ProblemsPageInner() {
     if (query.data) markTransitionReady();
   }, [query.data]);
 
-  const anyFilter = Boolean(filters.domain || filters.difficulty || filters.language || filters.status || filters.q);
+  const anyFilter = Boolean(filters.kind || filters.topic || filters.difficulty || filters.language || filters.status || filters.q);
   const items = query.data?.items ?? [];
+
+  // Every topic that has a published problem, for the tag filter. The stats
+  // call is the same one the Progress page makes, so it is usually cached.
+  const stats = useQuery({ queryKey: ["stats"], queryFn: getMyStats, enabled: authed === true, staleTime: 60_000 });
+  const topics = (stats.data?.by_topic ?? []).filter((t) => t.total > 0);
 
   return (
     <>
@@ -113,6 +119,7 @@ function ProblemsPageInner() {
             router.replace(pathname, { scroll: false });
           }}
           anyFilter={anyFilter}
+          topics={topics}
         />
 
         <section
@@ -136,7 +143,6 @@ function ProblemsPageInner() {
             />
           ) : items.length === 0 ? (
             <EmptyState
-              channel={filters.domain ? DOMAINS[filters.domain].fill : undefined}
               title={anyFilter ? "No problems match these filters" : "No problems published yet"}
               body={anyFilter ? "Remove one of these to widen the search." : "Published problems appear here."}
               extra={
@@ -144,7 +150,8 @@ function ProblemsPageInner() {
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center", maxWidth: 520 }}>
                     {(
                       [
-                        filters.domain && ["domain", DOMAINS[filters.domain].label],
+                        filters.kind && ["kind", KIND_LABEL[filters.kind]],
+                        filters.topic && ["topic", topics.find((t) => t.topic.slug === filters.topic)?.topic.name ?? filters.topic],
                         filters.difficulty && ["difficulty", filters.difficulty[0].toUpperCase() + filters.difficulty.slice(1)],
                         filters.language && ["language", LANGUAGE_LABEL[filters.language]],
                         filters.status && ["status", STATUS_ICON[filters.status].label],
@@ -202,7 +209,7 @@ function ListHeader() {
       <span style={cell}>No.</span>
       <span style={cell}>Title</span>
       <span className="bc-hide-narrow" style={cell}>
-        Domain
+        Type
       </span>
       <span className="bc-hide-narrow" style={cell}>
         Lang
@@ -239,7 +246,6 @@ function ProblemRow({ p }: { p: ProblemListItem }) {
           navigateWithTransition(router, href);
         }}
         className="bc-row"
-        style={{ ["--row-ch" as string]: DOMAINS[p.domain].fill }}
         aria-label={`${padNumber(p.number)} ${p.title}, ${p.difficulty}, ${status.label}`}
       >
         <span title={status.label} style={{ display: "inline-flex" }}>
@@ -268,7 +274,7 @@ function ProblemRow({ p }: { p: ProblemListItem }) {
           {topic && <span style={{ display: "block", fontSize: 13, color: "var(--fg-muted)", marginTop: 2 }}>{topic}</span>}
         </span>
         <span className="bc-hide-narrow">
-          <DomainBadge domain={p.domain} />
+          <KindChip kind={p.kind} />
         </span>
         <span className="bc-hide-narrow mono" title={LANGUAGE_NAME[p.language]} style={{ fontSize: 12, fontWeight: 600, color: "var(--fg-muted)" }}>
           {LANGUAGE_LABEL[p.language]}
@@ -295,6 +301,7 @@ function FilterBar({
   onChange,
   onClear,
   anyFilter,
+  topics,
 }: {
   filters: ProblemFilters;
   search: string;
@@ -303,13 +310,15 @@ function FilterBar({
   onChange: (key: string, value: string | undefined) => void;
   onClear: () => void;
   anyFilter: boolean;
+  topics: Array<{ topic: Topic; solved: number; total: number }>;
 }) {
   const toggle = (key: keyof ProblemFilters, value: string) => onChange(key, filters[key] === value ? undefined : value);
   const group: React.CSSProperties = { display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" };
-  const sep = <span style={{ width: 1, height: 20, background: "var(--border)", flex: "none" }} aria-hidden />;
+  const sep = <span className="bc-filter-sep" style={{ width: 1, height: 20, background: "var(--border)", flex: "none" }} aria-hidden />;
 
   return (
     <div
+      className="bc-filterbar"
       style={{
         position: "sticky",
         top: 56,
@@ -324,15 +333,6 @@ function FilterBar({
         borderRadius: "var(--r-md) var(--r-md) 0 0",
       }}
     >
-      <div style={group} role="group" aria-label="Domain">
-        {DOMAIN_ORDER.map((d) => (
-          <button key={d} className="bc-chip" aria-pressed={filters.domain === d} onClick={() => toggle("domain", d)}>
-            <span className="bc-dot" style={{ background: DOMAINS[d].fill }} />
-            {DOMAINS[d].label}
-          </button>
-        ))}
-      </div>
-      {sep}
       <div style={group} role="group" aria-label="Difficulty">
         {(["easy", "medium", "hard"] as Difficulty[]).map((d) => (
           <button key={d} className="bc-chip" aria-pressed={filters.difficulty === d} onClick={() => toggle("difficulty", d)} style={{ textTransform: "capitalize" }}>
@@ -342,10 +342,18 @@ function FilterBar({
         ))}
       </div>
       {sep}
+      <div style={group} role="group" aria-label="Type">
+        {KIND_ORDER.map((k) => (
+          <button key={k} className="bc-chip" aria-pressed={filters.kind === k} onClick={() => toggle("kind", k)}>
+            {KIND_LABEL[k]}
+          </button>
+        ))}
+      </div>
+      {sep}
       <div style={group} role="group" aria-label="Language">
         {(["sv", "v"] as Language[]).map((l) => (
-          <button key={l} className="bc-chip mono" aria-pressed={filters.language === l} onClick={() => toggle("language", l)} title={LANGUAGE_NAME[l]}>
-            {LANGUAGE_LABEL[l]}
+          <button key={l} className="bc-chip" aria-pressed={filters.language === l} onClick={() => toggle("language", l)}>
+            {LANGUAGE_NAME[l]}
           </button>
         ))}
       </div>
@@ -379,6 +387,21 @@ function FilterBar({
           </Button>
         )}
       </div>
+      {topics.length > 0 && (
+        <div style={{ ...group, flexBasis: "100%", paddingTop: 12, borderTop: "1px solid var(--border)" }} role="group" aria-label="Topic">
+          <span className="mono" style={{ fontSize: 10, letterSpacing: "0.14em", textTransform: "uppercase", color: "var(--fg-faint)", marginRight: 4 }}>
+            Topic
+          </span>
+          {topics.map(({ topic, total }) => (
+            <button key={topic.id} className="bc-chip" aria-pressed={filters.topic === topic.slug} onClick={() => toggle("topic", topic.slug)}>
+              {topic.name}
+              <span className="mono tnum" style={{ fontSize: 10, color: "var(--fg-faint)" }}>
+                {pad2(total)}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

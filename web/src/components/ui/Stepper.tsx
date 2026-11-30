@@ -1,6 +1,6 @@
 "use client";
 
-import { pad2 } from "@/lib/domains";
+import { pad2 } from "@/lib/meta";
 
 /** Numbered steps joined by hairlines. The whole sequence stays visible;
  * on narrow screens only the current step keeps its label, so nothing

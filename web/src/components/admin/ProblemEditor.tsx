@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import CodeEditor from "@/components/CodeEditor";
-import { DifficultySignal, DomainBadge } from "@/components/bc/Marks";
+import { DifficultySignal, KindChip } from "@/components/bc/Marks";
 import { StatusIcon } from "@/components/bc/Status";
 import { useToast } from "@/components/bc/Toasts";
 import Badge from "@/components/ui/Badge";
@@ -25,15 +25,15 @@ import {
   adminValidate,
   type AdminProblemDetail,
   type Difficulty,
-  type Domain,
+  type Kind,
   type Language,
   type Port,
   type TestIn,
   type ValidationResult,
 } from "@/lib/api";
-import { LANGUAGE_NAME, padNumber } from "@/lib/domains";
+import { LANGUAGE_NAME, padNumber } from "@/lib/meta";
 import { describeError } from "@/lib/errors";
-import { ChannelPicker, Segmented } from "./Choice";
+import { Segmented } from "./Choice";
 import PortBuilder from "./PortBuilder";
 import TestRowEditor, { testIssues } from "./TestRowEditor";
 import TopicInput from "./TopicInput";
@@ -49,7 +49,6 @@ interface Draft {
   slug: string;
   number: string;
   title: string;
-  domain: Domain;
   language: Language;
   difficulty: Difficulty;
   kind: "combinational" | "sequential";
@@ -70,7 +69,6 @@ const EMPTY: Draft = {
   slug: "",
   number: "",
   title: "",
-  domain: "vlsi",
   language: "sv",
   difficulty: "easy",
   kind: "combinational",
@@ -95,7 +93,6 @@ function fromDetail(p: AdminProblemDetail): Draft {
     slug: p.slug,
     number: String(p.number),
     title: p.title,
-    domain: p.domain,
     language: p.language,
     difficulty: p.difficulty as Difficulty,
     kind: p.kind as Draft["kind"],
@@ -181,7 +178,6 @@ export default function ProblemEditor({ initial }: { initial?: AdminProblemDetai
     return {
       number: d.number ? Number(d.number) : undefined,
       title: d.title.trim(),
-      domain: d.domain,
       language: d.language,
       difficulty: d.difficulty,
       kind: d.kind,
@@ -375,10 +371,6 @@ export default function ProblemEditor({ initial }: { initial?: AdminProblemDetai
               <Field label="Title" htmlFor="title" hint="An instruction, like the others: Build a 1-bit full adder.">
                 <Input id="title" value={d.title} onChange={(e) => set("title", e.target.value)} placeholder="Build a 1-bit full adder" />
               </Field>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <span style={label}>Domain</span>
-                <ChannelPicker value={d.domain} onChange={(v) => set("domain", v)} />
-              </div>
               <div style={{ display: "flex", gap: 28, flexWrap: "wrap" }}>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   <span style={label}>Difficulty</span>
@@ -567,7 +559,7 @@ export default function ProblemEditor({ initial }: { initial?: AdminProblemDetai
                   {d.number ? padNumber(Number(d.number)) : "----"}
                 </span>
                 <span style={{ fontSize: 17, fontWeight: 600 }}>{d.title}</span>
-                <DomainBadge domain={d.domain} />
+                <KindChip kind={d.kind as Kind} />
                 <DifficultySignal difficulty={d.difficulty} />
                 <span className="mono" style={{ fontSize: 12, color: "var(--fg-muted)", marginLeft: "auto" }}>
                   {d.tests.length} tests, {d.tests.filter((t) => t.visible).length} visible

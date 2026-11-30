@@ -40,7 +40,6 @@ class Problem(Base):
     slug: Mapped[str] = mapped_column(String, unique=True, nullable=False, index=True)
     number: Mapped[int] = mapped_column(Integer, unique=True, nullable=False)  # shown zero-padded: 0042
     title: Mapped[str] = mapped_column(String, nullable=False)
-    domain: Mapped[str] = mapped_column(String, nullable=False, default="vlsi")  # vlsi | embedded | communication | others
     language: Mapped[str] = mapped_column(String, nullable=False, default="sv")  # sv | v
     hints: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
     difficulty: Mapped[str] = mapped_column(String, nullable=False)  # easy | medium | hard

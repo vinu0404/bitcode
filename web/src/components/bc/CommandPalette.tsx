@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { listProblems } from "@/lib/api";
-import { DOMAINS, padNumber } from "@/lib/domains";
+import { KIND_LABEL, padNumber } from "@/lib/meta";
 import { useHotkeys } from "@/lib/hotkeys";
 import { setTheme, useTheme } from "@/lib/theme";
 import { ShortcutChip } from "./Marks";
@@ -60,7 +60,7 @@ export default function CommandPalette({ commands = [] }: { commands?: Command[]
       base.push({
         id: `p-${p.slug}`,
         group: "Open problem",
-        label: `${padNumber(p.number)}  ${p.title}  ${DOMAINS[p.domain].label}`,
+        label: `${padNumber(p.number)}  ${p.title}  ${KIND_LABEL[p.kind]}`,
         run: () => router.push(`/bitcode/${p.slug}`),
       });
     }

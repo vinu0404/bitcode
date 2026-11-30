@@ -1,7 +1,7 @@
 "use client";
 
 import type { TestIn } from "@/lib/api";
-import { pad2 } from "@/lib/domains";
+import { pad2 } from "@/lib/meta";
 import { Input, Select } from "@/components/ui/Field";
 import Button from "@/components/ui/Button";
 

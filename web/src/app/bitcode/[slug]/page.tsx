@@ -29,7 +29,7 @@ import {
   type SubmissionListItem,
   type Waveform,
 } from "@/lib/api";
-import { DOMAINS, LANGUAGE_EXT } from "@/lib/domains";
+import { LANGUAGE_EXT } from "@/lib/meta";
 import { useHotkeys, useModKey } from "@/lib/hotkeys";
 import { useMediaQuery, usePersistentState } from "@/lib/usePersistentState";
 import { useRequireAuth } from "@/lib/useRequireAuth";
@@ -419,7 +419,6 @@ function Workspace({ problem }: { problem: ProblemDetail }) {
       fileName={fileName}
       onRun={doRun}
       onRetry={() => (model.kind === "submit" ? doSubmit() : doRun())}
-      channel={DOMAINS[problem.domain].fill}
     />
   );
 

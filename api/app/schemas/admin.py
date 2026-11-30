@@ -32,7 +32,6 @@ class ProblemCreate(BaseModel):
     slug: str = Field(pattern="^[a-z][a-z0-9_]*$")
     number: int | None = Field(default=None, ge=1, le=9999)  # next free number when omitted
     title: str
-    domain: str = Field(default="vlsi", pattern="^(vlsi|embedded|communication|others)$")
     language: str = Field(default="sv", pattern="^(sv|v)$")
     hints: list[str] = Field(default_factory=list)
     difficulty: str = Field(pattern="^(easy|medium|hard)$")
@@ -55,7 +54,6 @@ class ProblemUpdate(BaseModel):
 
     number: int | None = Field(default=None, ge=1, le=9999)
     title: str | None = None
-    domain: str | None = Field(default=None, pattern="^(vlsi|embedded|communication|others)$")
     language: str | None = Field(default=None, pattern="^(sv|v)$")
     hints: list[str] | None = None
     difficulty: str | None = Field(default=None, pattern="^(easy|medium|hard)$")
@@ -95,7 +93,6 @@ class AdminProblemOut(BaseModel):
     slug: str
     number: int
     title: str
-    domain: str
     language: str
     difficulty: str
     kind: str

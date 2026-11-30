@@ -87,7 +87,6 @@ def _upsert_problem(db, data: dict) -> None:
         db.add(problem)
 
     problem.number = number
-    problem.domain = data.get("domain", "vlsi")
     problem.language = data.get("language", "sv")
     problem.hints = data.get("hints", [])
     problem.title = data["title"]

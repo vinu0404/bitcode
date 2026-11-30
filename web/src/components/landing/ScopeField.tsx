@@ -6,7 +6,7 @@ import { useTheme } from "@/lib/theme";
 
 /** The marketing hero: an oscilloscope-like field built from Paper Shaders
  * (Apache-2.0). Three layers:
- *   1. a slow mesh gradient in ink and channel colours,
+ *   1. a slow mesh gradient in ink and the brand colours,
  *   2. an 8x8 Bayer dither of a warp field in CH3, like phosphor on glass,
  *   3. a CH1 "probe" dither that follows the cursor through a soft mask.
  * Reduced motion freezes every layer on one frame and drops the probe.

@@ -1,32 +1,44 @@
 "use client";
 
-import type { Difficulty, Domain } from "@/lib/api";
-import { DIFFICULTY_LEVEL, DOMAINS } from "@/lib/domains";
+import type { Difficulty, Kind } from "@/lib/api";
+import { DIFFICULTY_LEVEL, KIND_LABEL, KIND_SHORT, LANGUAGE_LABEL, LANGUAGE_NAME } from "@/lib/meta";
 
-export function DomainBadge({ domain, compact = false }: { domain: Domain; compact?: boolean }) {
-  const d = DOMAINS[domain];
+/** A small outlined tag in the mono face. Neutral on purpose: colour is kept
+ * for status, so a row of tags never competes with a verdict. */
+function Tag({ children, title }: { children: string; title?: string }) {
   return (
     <span
       className="mono"
+      title={title}
       style={{
         display: "inline-flex",
         alignItems: "center",
         height: 20,
         padding: "0 8px",
         borderRadius: "var(--r-inline)",
-        background: d.fill,
-        color: "var(--on-channel)",
+        border: "1px solid var(--border-strong)",
+        color: "var(--fg-muted)",
         fontSize: 10,
         fontWeight: 600,
-        letterSpacing: "0.18em",
+        letterSpacing: "0.14em",
         textTransform: "uppercase",
         whiteSpace: "nowrap",
         flex: "none",
       }}
     >
-      {d.label}
+      {children}
     </span>
   );
+}
+
+/** SV or V: the language the problem is written in. */
+export function LanguageChip({ language }: { language: string }) {
+  return <Tag title={LANGUAGE_NAME[language]}>{LANGUAGE_LABEL[language] ?? language}</Tag>;
+}
+
+/** COMB or SEQ: whether the design is combinational or clocked. */
+export function KindChip({ kind }: { kind: Kind }) {
+  return <Tag title={KIND_LABEL[kind]}>{KIND_SHORT[kind]}</Tag>;
 }
 
 const BAR_HEIGHTS = [6, 10, 14];
