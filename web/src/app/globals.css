@@ -38,6 +38,7 @@
   --skipped: var(--fg-muted);
 
   --action: var(--ch3);
+  --row-ch: var(--action); /* default wash on a list row; no longer set per channel */
   --action-text: #ffffff;
   --selection: rgba(61, 123, 255, 0.28);
 
@@ -909,3 +910,10 @@ p .bc-footer-link {
   background: linear-gradient(90deg, color-mix(in srgb, var(--ch1) 35%, transparent), color-mix(in srgb, var(--ch3) 40%, transparent));
 }
 @media (prefers-reduced-motion: reduce) { .bc-hero-dot { animation: none; } }
+
+/* The problem list's filter bar is sticky on wide screens only: with five
+   filter rows it would cover half a phone screen while scrolling. */
+@media (max-width: 720px) {
+  .bc-filterbar { position: static !important; }
+  .bc-filter-sep { display: none; }
+}

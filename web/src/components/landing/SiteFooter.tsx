@@ -8,7 +8,7 @@ import { Wordmark } from "@/components/bc/AppHeader";
 // local default points at the Bitronics site's dev server.
 const BITRONICS_URL = process.env.NEXT_PUBLIC_BITRONICS_URL || "http://localhost:3010";
 
-// Channel colours, cycled across the letters.
+// Brand colours, cycled across the letters.
 const LETTER_COLOURS = ["var(--ch1)", "var(--ch2)", "var(--ch3)", "var(--ch4)"];
 
 /** Scales the giant wordmark so its letters span the footer exactly, at any

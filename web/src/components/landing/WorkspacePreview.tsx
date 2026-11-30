@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { DifficultySignal, DomainBadge } from "@/components/bc/Marks";
+import { DifficultySignal, KindChip } from "@/components/bc/Marks";
 
 /* A look at the workspace for first-time visitors, acted out by a cursor:
    the code types in, the cursor clicks Run (the quick check), then Submit
@@ -180,7 +180,7 @@ export default function WorkspacePreview() {
           fontSize: 13,
         }}
       >
-        {/* domain strip and top bar, like the real workspace */}
+        {/* accent strip and top bar, like the real workspace */}
         <div style={{ height: 3, background: "var(--ch1)", position: "relative", overflow: "hidden" }}>
           {done && <span style={{ position: "absolute", inset: 0, width: "40%", background: "linear-gradient(90deg, transparent, #fff, transparent)", animation: "bc-pulse-strip 900ms cubic-bezier(0.65,0,0.35,1) forwards" }} />}
         </div>
@@ -190,7 +190,7 @@ export default function WorkspacePreview() {
           </span>
           <span style={{ fontWeight: 600, fontSize: 15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Build a 4-bit counter with synchronous reset</span>
           <span className="bc-preview-hide">
-            <DomainBadge domain="vlsi" />
+            <KindChip kind="sequential" />
           </span>
           <span className="bc-preview-hide">
             <DifficultySignal difficulty="medium" />

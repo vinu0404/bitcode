@@ -2,7 +2,7 @@
 
 import { motion } from "framer-motion";
 import { useId } from "react";
-import { pad2 } from "@/lib/domains";
+import { pad2 } from "@/lib/meta";
 
 export interface TabItem<T extends string> {
   id: T;

@@ -16,7 +16,6 @@ class ProblemListItem(BaseModel):
     slug: str
     number: int
     title: str
-    domain: str
     language: str
     difficulty: str
     kind: str
@@ -40,7 +39,6 @@ class ProblemDetail(BaseModel):
     slug: str
     number: int
     title: str
-    domain: str
     language: str
     difficulty: str
     kind: str

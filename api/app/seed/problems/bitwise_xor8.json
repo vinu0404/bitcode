@@ -2,7 +2,6 @@
   "slug": "bitwise_xor8",
   "number": 1,
   "title": "Build an 8-bit bitwise XOR",
-  "domain": "vlsi",
   "language": "sv",
   "difficulty": "easy",
   "kind": "combinational",

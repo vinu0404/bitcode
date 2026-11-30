@@ -2,7 +2,6 @@
   "slug": "counter4",
   "number": 4,
   "title": "Build a 4-bit counter with synchronous reset",
-  "domain": "vlsi",
   "language": "sv",
   "difficulty": "medium",
   "kind": "sequential",

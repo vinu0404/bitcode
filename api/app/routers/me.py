@@ -1,4 +1,4 @@
-"""Aggregates for the Progress page: solved per domain and difficulty, the
+"""Aggregates for the Progress page: solved per type and difficulty, the
 26-week heatmap and the streak. Every number is derived live from
 `submissions` and `results`; no separate fact table is needed."""
 
@@ -17,13 +17,13 @@ from app.models.problem import Problem, ProblemStatus
 from app.models.submission import Result, Submission, SubmitMode, Verdict
 from app.models.user import User
 from app.schemas.problem import TopicOut
-from app.schemas.stats import DifficultyBucket, DomainBucket, HeatmapDay, MeStats, TopicBucket
+from app.schemas.stats import DifficultyBucket, HeatmapDay, KindBucket, MeStats, TopicBucket
 from app.services.progress import get_attempted_problem_ids, get_solved_problem_ids
 
 router = APIRouter(prefix="/api/me", tags=["me"])
 
 HEATMAP_WEEKS = 26
-DOMAINS = ("vlsi", "embedded", "communication", "others")
+KINDS = ("combinational", "sequential")
 _DIFFICULTY_ORDER = {"easy": 0, "medium": 1, "hard": 2}
 
 
@@ -40,11 +40,11 @@ def my_stats(db: Session = Depends(get_db), user: User = Depends(get_current_use
     attempted_ids = (get_attempted_problem_ids(db, user.id) & published_ids) - solved_ids
 
     by_difficulty: dict[str, dict[str, int]] = defaultdict(lambda: {"solved": 0, "total": 0})
-    by_domain: dict[str, dict[str, int]] = {d: {"solved": 0, "total": 0} for d in DOMAINS}
+    by_kind: dict[str, dict[str, int]] = {k: {"solved": 0, "total": 0} for k in KINDS}
     by_topic: dict[str, dict] = {}
     for p in published:
         solved = p.id in solved_ids
-        for bucket in (by_difficulty[p.difficulty], by_domain.setdefault(p.domain, {"solved": 0, "total": 0})):
+        for bucket in (by_difficulty[p.difficulty], by_kind[p.kind.value]):
             bucket["total"] += 1
             bucket["solved"] += int(solved)
         for t in p.topics:
@@ -110,7 +110,7 @@ def my_stats(db: Session = Depends(get_db), user: User = Depends(get_current_use
             DifficultyBucket(difficulty=k, solved=v["solved"], total=v["total"])
             for k, v in sorted(by_difficulty.items(), key=lambda kv: _DIFFICULTY_ORDER.get(kv[0], 99))
         ],
-        by_domain=[DomainBucket(domain=k, solved=v["solved"], total=v["total"]) for k, v in by_domain.items()],
+        by_kind=[KindBucket(kind=k, solved=v["solved"], total=v["total"]) for k, v in by_kind.items()],
         by_topic=[
             TopicBucket(topic=TopicOut.model_validate(v["topic"]), solved=v["solved"], total=v["total"])
             for v in sorted(by_topic.values(), key=lambda v: v["topic"].name)
@@ -127,7 +127,7 @@ class RecentItem(BaseModel):
     slug: str
     number: int
     title: str
-    domain: str
+    kind: str
     verdict_word: str
     passed: int | None
     total: int | None
@@ -137,7 +137,7 @@ class NextUp(BaseModel):
     slug: str
     number: int
     title: str
-    domain: str
+    kind: str
     difficulty: str
     status: str  # attempted | new
 
@@ -168,7 +168,7 @@ def my_recent(limit: int = Query(5, ge=1, le=20), db: Session = Depends(get_db),
             slug=p.slug,
             number=p.number,
             title=p.title,
-            domain=p.domain,
+            kind=p.kind.value,
             verdict_word=r.verdict_word or "",
             passed=r.passed,
             total=r.total,
@@ -187,7 +187,7 @@ def my_recent(limit: int = Query(5, ge=1, le=20), db: Session = Depends(get_db),
     pick = next((p for p in unsolved if p.id in attempted), None) or (unsolved[0] if unsolved else None)
     next_up = (
         NextUp(
-            slug=pick.slug, number=pick.number, title=pick.title, domain=pick.domain, difficulty=pick.difficulty,
+            slug=pick.slug, number=pick.number, title=pick.title, kind=pick.kind.value, difficulty=pick.difficulty,
             status="attempted" if pick.id in attempted else "new",
         )
         if pick

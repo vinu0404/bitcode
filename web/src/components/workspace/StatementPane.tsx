@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { listMySubmissions, type ProblemDetail, type SubmissionListItem } from "@/lib/api";
-import { DOMAINS, pad2 } from "@/lib/domains";
+import { pad2 } from "@/lib/meta";
 import Tabs from "@/components/bc/Tabs";
 import Button from "@/components/ui/Button";
 import { EmptyState, TraceLoader } from "@/components/bc/States";
@@ -86,7 +86,6 @@ export default function StatementPane({
                 <EmptyState tone="error" title="Could not load submissions" body={(subs.error as Error).message} />
               ) : !subs.data?.items.length ? (
                 <EmptyState
-                  channel={DOMAINS[problem.domain].fill}
                   title="No submissions yet"
                   body="Each attempt lands here with its result. Click one later to load its code back into the editor."
                   action={

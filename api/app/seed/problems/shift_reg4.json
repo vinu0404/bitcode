@@ -2,7 +2,6 @@
   "slug": "shift_reg4",
   "number": 5,
   "title": "Build a 4-bit serial-in shift register",
-  "domain": "vlsi",
   "language": "sv",
   "difficulty": "medium",
   "kind": "sequential",

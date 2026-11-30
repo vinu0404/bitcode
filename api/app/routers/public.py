@@ -1,6 +1,6 @@
 """Unauthenticated, read-only endpoints for the marketing pages. Exposes only
 what a visitor would see on the problem list anyway: number, title,
-difficulty, domain. Never statements, tests or anything about grading."""
+difficulty, type, language. Never statements, tests or anything about grading."""
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
@@ -18,22 +18,26 @@ class PublicProblem(BaseModel):
     number: int
     title: str
     difficulty: str
-    domain: str
+    kind: str
+    language: str
 
 
 class PublicCatalogue(BaseModel):
     total: int
-    by_domain: dict[str, int]
+    by_kind: dict[str, int]
     items: list[PublicProblem]
 
 
 @router.get("/catalogue", response_model=PublicCatalogue)
 def catalogue(limit: int = Query(4, ge=1, le=12), db: Session = Depends(get_db)) -> PublicCatalogue:
     published = db.query(Problem).filter(Problem.status == ProblemStatus.published)
-    counts = dict(published.with_entities(Problem.domain, func.count(Problem.id)).group_by(Problem.domain).all())
+    counts = {k.value: n for k, n in published.with_entities(Problem.kind, func.count(Problem.id)).group_by(Problem.kind).all()}
     first = published.order_by(Problem.number).limit(limit).all()
     return PublicCatalogue(
         total=sum(counts.values()),
-        by_domain=counts,
-        items=[PublicProblem(slug=p.slug, number=p.number, title=p.title, difficulty=p.difficulty, domain=p.domain) for p in first],
+        by_kind=counts,
+        items=[
+            PublicProblem(slug=p.slug, number=p.number, title=p.title, difficulty=p.difficulty, kind=p.kind.value, language=p.language)
+            for p in first
+        ],
     )

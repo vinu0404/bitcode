@@ -18,14 +18,14 @@ function DrawnTrace({ color }: { color: string }) {
 }
 
 /** Empty and error states: a graticule that fades out from the centre, the
- * drawn trace in the context's channel colour, one line of copy and at most
+ * drawn trace in the context's accent colour, one line of copy and at most
  * one action. Never an illustration. */
 export function EmptyState({
   title,
   body,
   action,
   tone = "neutral",
-  channel,
+  accent,
   extra,
   minHeight = 240,
 }: {
@@ -33,13 +33,13 @@ export function EmptyState({
   body?: string;
   action?: ReactNode;
   tone?: "neutral" | "error";
-  /** CSS colour for the trace, usually a channel or status colour. */
-  channel?: string;
+  /** CSS colour for the trace, usually the action or a status colour. */
+  accent?: string;
   /** Context-specific content between the copy and the action. */
   extra?: ReactNode;
   minHeight?: number;
 }) {
-  const color = tone === "error" ? "var(--fail)" : channel ?? "var(--ch3)";
+  const color = tone === "error" ? "var(--fail)" : accent ?? "var(--ch3)";
   return (
     <div
       style={{

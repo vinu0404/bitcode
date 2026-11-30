@@ -5,13 +5,13 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { Wordmark } from "@/components/bc/AppHeader";
-import { DifficultySignal, DomainBadge } from "@/components/bc/Marks";
+import { DifficultySignal, KindChip } from "@/components/bc/Marks";
 import Magnet from "@/components/reactbits/Magnet";
 import Button, { ArrowIcon } from "@/components/ui/Button";
 import ThemeToggle from "@/components/ui/ThemeToggle";
 import { getCatalogue } from "@/lib/api";
 import { useAuthReady } from "@/lib/auth";
-import { DOMAINS, pad2, padNumber } from "@/lib/domains";
+import { pad2, padNumber } from "@/lib/meta";
 import WorkspacePreview from "./WorkspacePreview";
 import SiteFooter from "./SiteFooter";
 import SmoothScroll from "./SmoothScroll";
@@ -88,7 +88,7 @@ export default function Landing() {
     return animate(rows, { opacity: [0, 1], translateY: [16, 0], duration: 700, delay: stagger(70), ease: EXPO_OUT });
   });
 
-  // Public, read-only: number, title, difficulty and domain only.
+  // Public, read-only: number, title, difficulty, type and language only.
   const catalogue = useQuery({ queryKey: ["public-catalogue"], queryFn: () => getCatalogue(4), staleTime: 5 * 60_000 });
   const openHref = (slug: string) => (authed ? `/bitcode/${slug}` : `/register?next=${encodeURIComponent(`/bitcode/${slug}`)}`);
 
@@ -180,7 +180,7 @@ export default function Landing() {
         </div>
         <div ref={problemsRef} style={{ borderTop: "1px solid var(--border)" }}>
           {(catalogue.data?.items ?? []).map((p) => (
-            <Link key={p.slug} href={openHref(p.slug)} data-row className="bc-row bc-row-landing" style={{ ["--row-ch" as string]: DOMAINS[p.domain].fill }}>
+            <Link key={p.slug} href={openHref(p.slug)} data-row className="bc-row bc-row-landing">
               <span className="mono tnum" style={{ fontSize: 13, color: "var(--fg-muted)" }}>
                 {padNumber(p.number)}
               </span>
@@ -188,7 +188,7 @@ export default function Landing() {
                 {p.title}
               </span>
               <span className="bc-hide-narrow">
-                <DomainBadge domain={p.domain} />
+                <KindChip kind={p.kind} />
               </span>
               <span className="bc-hide-narrow">
                 <DifficultySignal difficulty={p.difficulty} />
