@@ -20,6 +20,7 @@ from app.config import settings
 from app.db import SessionLocal
 from app.engine.loader import problem_spec_from_dict
 from app.engine.validate import run_gate
+from app.services.filters import sync_topic_option
 from app.models.problem import Problem, ProblemAsset, ProblemKind, ProblemStatus, ProblemTest, ProblemValidation, Topic
 from app.models.user import User, UserRole
 from app.security import hash_password
@@ -45,6 +46,7 @@ def _resolve_topics(db, names: list[str]) -> list[Topic]:
             topic = Topic(slug=slug, name=name)
             db.add(topic)
             db.flush()
+        sync_topic_option(db, topic)
         resolved.append(topic)
     return resolved
 

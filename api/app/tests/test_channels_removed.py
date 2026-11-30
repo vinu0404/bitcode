@@ -170,9 +170,9 @@ def test_migration_drops_the_column_and_downgrade_restores_it():
                 "insert into problems (id, slug, number, title, difficulty, kind, statement_md, starter_code, interface, constraints, rubric, sample_tests, status, order_index) "
                 "values (gen_random_uuid(), 'p', 1, 't', 'easy', 'combinational', 'x', 'x', '{}', '{}', '{}', '[]', 'draft', 1)"
             )
-        alembic("upgrade", "head")
+        alembic("upgrade", "f7b2d4a9c6e1")
         assert has_domain() == (False, False)
-        alembic("downgrade", "-1")
+        alembic("downgrade", "e5a8c3d1f9b2")
         assert has_domain() == (True, True)
         with psycopg.connect(target.set(drivername="postgresql").render_as_string(hide_password=False)) as c:
             assert c.execute("select domain from problems").fetchall() == [("vlsi",)]

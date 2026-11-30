@@ -120,6 +120,7 @@ def run(body: RunRequest, db: Session = Depends(get_db), _user: User = Depends(g
         tests=tests,
         console=result.console,
         waveform=result.waveform,
+        transcript=result.transcript,
     )
 
 

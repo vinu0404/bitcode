@@ -234,6 +234,7 @@ function Workspace({ problem }: { problem: ProblemDetail }) {
         rows: res.tests.map((t) => ({ ...t, name: t.name ?? null })),
         durationMs: res.duration_ms,
         console: res.console,
+        transcript: res.transcript,
         note: `Run checks the visible tests only. ${hidden} hidden tests also run on Submit.`,
         seq: m.seq + 1,
       }));
@@ -417,6 +418,7 @@ function Workspace({ problem }: { problem: ProblemDetail }) {
       collapsed={!narrow && resultsCollapsed}
       onToggleCollapsed={() => setResultsCollapsed((c) => !c)}
       fileName={fileName}
+      slug={problem.slug}
       onRun={doRun}
       onRetry={() => (model.kind === "submit" ? doSubmit() : doRun())}
     />

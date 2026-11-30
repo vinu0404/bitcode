@@ -1,6 +1,6 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -18,11 +18,13 @@ import Stepper from "@/components/ui/Stepper";
 import {
   adminAiDraft,
   adminCreateProblem,
+  adminListFilters,
   adminPublish,
   adminSetAssets,
   adminUnpublish,
   adminUpdateProblem,
   adminValidate,
+  type AdminFilter,
   type AdminProblemDetail,
   type Difficulty,
   type Kind,
@@ -36,10 +38,10 @@ import { describeError } from "@/lib/errors";
 import { Segmented } from "./Choice";
 import PortBuilder from "./PortBuilder";
 import TestRowEditor, { testIssues } from "./TestRowEditor";
-import TopicInput from "./TopicInput";
+import CategoriesStep, { activeCustomFilters, missingCategories } from "./CategoriesStep";
 import ValidatePanel from "./ValidatePanel";
 
-const STEPS = ["Basics", "Statement", "Ports", "Tests", "Bench", "Validate"];
+const STEPS = ["Basics", "Categories", "Statement", "Ports", "Tests", "Bench", "Validate"];
 const IDENT = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 
 type RubricRow = { bucket: string; points: number };
@@ -53,6 +55,7 @@ interface Draft {
   difficulty: Difficulty;
   kind: "combinational" | "sequential";
   topics: string[];
+  filterValues: Record<string, string[]>;
   statement: string;
   samples: Sample[];
   hints: string[];
@@ -73,6 +76,7 @@ const EMPTY: Draft = {
   difficulty: "easy",
   kind: "combinational",
   topics: [],
+  filterValues: {},
   statement: "",
   samples: [{ input: "", expected: "" }],
   hints: [""],
@@ -97,6 +101,7 @@ function fromDetail(p: AdminProblemDetail): Draft {
     difficulty: p.difficulty as Difficulty,
     kind: p.kind as Draft["kind"],
     topics: p.topics.map((t) => t.name),
+    filterValues: p.filter_values ?? {},
     statement: p.statement_md,
     samples: p.sample_tests.length ? p.sample_tests : [{ input: "", expected: "" }],
     hints: p.hints.length ? p.hints : [""],
@@ -117,7 +122,7 @@ function starterCode(module: string, ports: Port[]): string {
 }
 
 /** What blocks each step, in words; empty means the step is complete. */
-function stepIssues(d: Draft, step: number, isNew: boolean): string[] {
+function stepIssues(d: Draft, step: number, isNew: boolean, filters?: AdminFilter[]): string[] {
   const out: string[] = [];
   if (step === 0) {
     if (isNew && !/^[a-z][a-z0-9_]*$/.test(d.slug)) out.push("Slug: lowercase letters, digits and _, starting with a letter.");
@@ -125,10 +130,14 @@ function stepIssues(d: Draft, step: number, isNew: boolean): string[] {
     if (d.number && (!/^\d{1,4}$/.test(d.number) || Number(d.number) < 1)) out.push("Number must be 1 to 9999, or blank.");
   }
   if (step === 1) {
+    const missing = missingCategories(filters, d.filterValues);
+    if (missing.length) out.push(`Choose a value for ${missing.join(", ")}.`);
+  }
+  if (step === 2) {
     if (!d.statement.trim()) out.push("Write the statement.");
     if (d.samples.some((s) => (s.input.trim() && !s.expected.trim()) || (!s.input.trim() && s.expected.trim()))) out.push("Each example needs both an input and an expected result.");
   }
-  if (step === 2) {
+  if (step === 3) {
     if (!d.ports.length) out.push("Add at least one port.");
     if (d.ports.some((p) => !IDENT.test(p.name))) out.push("Port names must be valid identifiers, like clk or data_in.");
     const names = d.ports.map((p) => p.name);
@@ -136,13 +145,13 @@ function stepIssues(d: Draft, step: number, isNew: boolean): string[] {
     if (!d.ports.some((p) => p.dir === "output")) out.push("Add at least one output.");
     if (d.kind === "sequential" && !d.ports.some((p) => p.name === "clk" && p.dir === "input" && p.width === 1)) out.push("Sequential problems need a 1-bit input named clk.");
   }
-  if (step === 3) {
+  if (step === 4) {
     const sum = d.rubric.reduce((a, r) => a + r.points, 0);
     if (sum !== 100) out.push(`Rubric adds up to ${sum}; it must be exactly 100.`);
     if (d.rubric.some((r) => !r.bucket.trim())) out.push("Every rubric bucket needs a name.");
     out.push(...testIssues(d.tests, d.rubric.map((r) => r.bucket)));
   }
-  if (step === 4) {
+  if (step === 5) {
     if (!d.testbench.trim()) out.push("Add the test bench (or draft one with AI).");
     if (!d.reference.trim()) out.push("Add the reference solution.");
   }
@@ -170,7 +179,8 @@ export default function ProblemEditor({ initial }: { initial?: AdminProblemDetai
     setD((x) => ({ ...x, [k]: v }));
     setDirty(true);
   };
-  const issues = useMemo(() => stepIssues(d, step, isNew), [d, step, isNew]);
+  const filtersQ = useQuery({ queryKey: ["admin-filters"], queryFn: adminListFilters });
+  const issues = useMemo(() => stepIssues(d, step, isNew, filtersQ.data), [d, step, isNew, filtersQ.data]);
   const rubricSum = d.rubric.reduce((a, r) => a + r.points, 0);
   const module = isNew ? d.slug : initial!.interface.module;
 
@@ -190,6 +200,7 @@ export default function ProblemEditor({ initial }: { initial?: AdminProblemDetai
       tests: d.tests.map((t) => ({ ...t, test_id: t.test_id.trim(), purpose: t.purpose.trim() })),
       banned_tasks: initial?.constraints.banned_tasks ?? [],
       topics: d.topics,
+      filter_values: Object.fromEntries(activeCustomFilters(filtersQ.data).map((f) => [f.slug, d.filterValues[f.slug] ?? []])),
       reset_sync: d.kind === "sequential" ? d.resetSync : null,
       reset_active_high: d.kind === "sequential" ? d.resetActiveHigh : null,
     };
@@ -209,7 +220,7 @@ export default function ProblemEditor({ initial }: { initial?: AdminProblemDetai
       setStatus(created.status);
       setDirty(false);
       toast({ kind: "success", title: "Draft created", body: `${padNumber(created.number)} ${created.title}. Add the bench and reference next.` });
-      go(4);
+      go(5);
     } catch (err) {
       fail(err, "create the draft");
     } finally {
@@ -309,9 +320,9 @@ export default function ProblemEditor({ initial }: { initial?: AdminProblemDetai
 
   const next = async () => {
     if (issues.length) return;
-    if (isNew && step === 3 && !id) return createDraft();
-    if (isNew && step === 4 && id) {
-      if (await save()) go(5);
+    if (isNew && step === 4 && !id) return createDraft();
+    if (isNew && step === 5 && id) {
+      if (await save()) go(6);
       return;
     }
     go(step + 1);
@@ -354,7 +365,7 @@ export default function ProblemEditor({ initial }: { initial?: AdminProblemDetai
         )}
       </div>
 
-      <Stepper steps={STEPS} current={step} onSelect={isNew ? (i) => i <= reached && setStep(i) : go} reachable={isNew ? (id ? reached : Math.min(reached, 3)) : STEPS.length - 1} />
+      <Stepper steps={STEPS} current={step} onSelect={isNew ? (i) => i <= reached && setStep(i) : go} reachable={isNew ? (id ? reached : Math.min(reached, 4)) : STEPS.length - 1} />
 
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={step} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
@@ -371,40 +382,20 @@ export default function ProblemEditor({ initial }: { initial?: AdminProblemDetai
               <Field label="Title" htmlFor="title" hint="An instruction, like the others: Build a 1-bit full adder.">
                 <Input id="title" value={d.title} onChange={(e) => set("title", e.target.value)} placeholder="Build a 1-bit full adder" />
               </Field>
-              <div style={{ display: "flex", gap: 28, flexWrap: "wrap" }}>
-                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  <span style={label}>Difficulty</span>
-                  <Segmented<Difficulty>
-                    label="Difficulty"
-                    value={d.difficulty}
-                    onChange={(v) => set("difficulty", v)}
-                    options={(["easy", "medium", "hard"] as Difficulty[]).map((x) => ({ value: x, label: x[0].toUpperCase() + x.slice(1), icon: <DifficultySignal difficulty={x} label={false} /> }))}
-                  />
-                </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  <span style={label}>Type</span>
-                  <Segmented
-                    label="Type"
-                    value={d.kind}
-                    onChange={(v) => set("kind", v)}
-                    options={[
-                      { value: "combinational", label: "Combinational" },
-                      { value: "sequential", label: "Sequential" },
-                    ]}
-                  />
-                </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  <span style={label}>Language</span>
-                  <Segmented<Language> label="Language" value={d.language} onChange={(v) => set("language", v)} options={(["sv", "v"] as Language[]).map((x) => ({ value: x, label: LANGUAGE_NAME[x] }))} />
-                </div>
-              </div>
-              <Field label="Topics" htmlFor="topics" hint="Shown under the title in the list, for example Counters, Arithmetic. Enter adds one.">
-                <TopicInput topics={d.topics} onChange={(v) => set("topics", v)} />
-              </Field>
             </div>
           )}
 
           {step === 1 && (
+            <CategoriesStep
+              values={{ difficulty: d.difficulty, kind: d.kind, language: d.language, topics: d.topics, filterValues: d.filterValues }}
+              onChange={(patch) => {
+                setD((x) => ({ ...x, ...(patch as Partial<Draft>) }));
+                setDirty(true);
+              }}
+            />
+          )}
+
+          {step === 2 && (
             <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
               <div>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
@@ -464,7 +455,7 @@ export default function ProblemEditor({ initial }: { initial?: AdminProblemDetai
             </div>
           )}
 
-          {step === 2 && (
+          {step === 3 && (
             <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
               <div>
                 <span style={label}>Ports</span>
@@ -492,7 +483,7 @@ export default function ProblemEditor({ initial }: { initial?: AdminProblemDetai
             </div>
           )}
 
-          {step === 3 && (
+          {step === 4 && (
             <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
               <div>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 10 }}>
@@ -529,7 +520,7 @@ export default function ProblemEditor({ initial }: { initial?: AdminProblemDetai
             </div>
           )}
 
-          {step === 4 && (
+          {step === 5 && (
             <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
                 <p style={{ fontSize: 13.5, color: "var(--fg-muted)", maxWidth: 560 }}>Neither is ever shown to students. The bench must print one result line per test id, visible tests first.</p>
@@ -552,7 +543,7 @@ export default function ProblemEditor({ initial }: { initial?: AdminProblemDetai
             </div>
           )}
 
-          {step === 5 && (
+          {step === 6 && (
             <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
               <div style={{ display: "flex", gap: 14, alignItems: "center", padding: "14px 18px", border: "1px solid var(--border)", borderRadius: "var(--r-md)", flexWrap: "wrap" }}>
                 <span className="mono" style={{ fontSize: 13, color: "var(--fg-muted)" }}>
@@ -577,7 +568,7 @@ export default function ProblemEditor({ initial }: { initial?: AdminProblemDetai
       </AnimatePresence>
 
       {/* step footer: what is missing, and the way forward */}
-      {step < 5 && (
+      {step < 6 && (
         <div style={{ marginTop: 28, paddingTop: 20, borderTop: "1px solid var(--border)", display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
           <div style={{ minHeight: 20 }}>
             {issues.length > 0 ? (
@@ -604,7 +595,7 @@ export default function ProblemEditor({ initial }: { initial?: AdminProblemDetai
               </Button>
             )}
             <Button variant="primary" onClick={next} disabled={issues.length > 0} loading={busy === "draft" || busy === "save"} loadingLabel={busy === "draft" ? "Creating" : "Saving"}>
-              {isNew && step === 3 && !id ? "Create draft" : isNew && step === 4 ? "Save and validate" : "Next"}
+              {isNew && step === 4 && !id ? "Create draft" : isNew && step === 5 ? "Save and validate" : "Next"}
             </Button>
           </div>
         </div>

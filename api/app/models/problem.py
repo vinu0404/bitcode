@@ -7,6 +7,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
+from app.models.filter import problem_filter_values
 
 # Many-to-many: a problem can carry more than one topic (e.g. counter4 is
 # both "Sequential Logic" and "Counters"), and a topic spans many problems
@@ -62,6 +63,8 @@ class Problem(Base):
     tests: Mapped[list["ProblemTest"]] = relationship(back_populates="problem", cascade="all, delete-orphan", order_by="ProblemTest.order_index")
     validations: Mapped[list["ProblemValidation"]] = relationship(back_populates="problem", cascade="all, delete-orphan")
     topics: Mapped[list["Topic"]] = relationship(secondary=problem_topics, back_populates="problems", order_by="Topic.name")
+    # Values for the admin-defined (custom) filters only; see models/filter.py.
+    filter_options: Mapped[list["FilterOption"]] = relationship(secondary=problem_filter_values)
 
 
 class Topic(Base):

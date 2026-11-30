@@ -46,6 +46,7 @@ class ProblemCreate(BaseModel):
     reset_sync: bool | None = None
     reset_active_high: bool | None = None
     topics: list[str] = Field(default_factory=list)  # names; find-or-create, no separate "manage topics" step needed
+    filter_values: dict[str, list[str]] = Field(default_factory=dict)  # custom filters: {filter_slug: [option_slug]}
 
 
 class ProblemUpdate(BaseModel):
@@ -66,6 +67,7 @@ class ProblemUpdate(BaseModel):
     tests: list[TestIn] | None = None
     banned_tasks: list[str] | None = None
     topics: list[str] | None = None
+    filter_values: dict[str, list[str]] | None = None
     # Sequential problems only. Null on both clears the reset constraint.
     reset_sync: bool | None = None
     reset_active_high: bool | None = None
@@ -118,6 +120,8 @@ class AdminProblemDetail(AdminProblemOut):
     testbench_sv: str
     reference_sv: str
     last_validation: "ValidationOut | None" = None
+    filter_values: dict[str, list[str]] = Field(default_factory=dict)
+    missing_required_filters: list[str] = Field(default_factory=list)  # blocks publishing
 
 
 class AdminSummary(BaseModel):
