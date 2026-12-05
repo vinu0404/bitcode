@@ -5,7 +5,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { listProblems } from "@/lib/api";
-import { KIND_LABEL, padNumber } from "@/lib/meta";
+import { padNumber } from "@/lib/meta";
+import { useLabeller } from "@/lib/useFilters";
 import { useHotkeys } from "@/lib/hotkeys";
 import { setTheme, useTheme } from "@/lib/theme";
 import { ShortcutChip } from "./Marks";
@@ -42,6 +43,7 @@ export default function CommandPalette({ commands = [] }: { commands?: Command[]
     return () => window.removeEventListener(OPEN_EVENT, onOpen);
   }, []);
 
+  const labelOf = useLabeller();
   const problems = useQuery({ queryKey: ["palette-problems"], queryFn: () => listProblems({ limit: 100 }), enabled: open, staleTime: 60_000 });
 
   const all = useMemo<Command[]>(() => {
@@ -60,12 +62,12 @@ export default function CommandPalette({ commands = [] }: { commands?: Command[]
       base.push({
         id: `p-${p.slug}`,
         group: "Open problem",
-        label: `${padNumber(p.number)}  ${p.title}  ${KIND_LABEL[p.kind]}`,
+        label: [`${padNumber(p.number)}  ${p.title}`, labelOf("kind", p.kind)].filter(Boolean).join("  "),
         run: () => router.push(`/bitcode/${p.slug}`),
       });
     }
     return base;
-  }, [commands, problems.data, router, theme]);
+  }, [commands, problems.data, router, theme, labelOf]);
 
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();

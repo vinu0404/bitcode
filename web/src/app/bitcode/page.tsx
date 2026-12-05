@@ -8,13 +8,14 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import AppHeader from "@/components/bc/AppHeader";
 import CommandPalette from "@/components/bc/CommandPalette";
 import FilterBar, { activeChips, type FilterValue } from "@/components/bc/FilterBar";
-import { DifficultySignal, KindChip } from "@/components/bc/Marks";
+import { DifficultySignal, KindChip, LanguageChip } from "@/components/bc/Marks";
 import { EmptyState, TraceLoader } from "@/components/bc/States";
 import { StatusIcon } from "@/components/bc/Status";
 import Button, { ArrowIcon } from "@/components/ui/Button";
 import Pager from "@/components/ui/Pager";
-import { getProblem, listFilters, listProblems, type ProblemListItem, type ProblemStatus } from "@/lib/api";
-import { LANGUAGE_LABEL, LANGUAGE_NAME, pad2, padNumber } from "@/lib/meta";
+import { getProblem, listProblems, type ProblemListItem, type ProblemStatus } from "@/lib/api";
+import { pad2, padNumber } from "@/lib/meta";
+import { useFilterName, useFiltersQuery, useOption } from "@/lib/useFilters";
 import { useHotkeys } from "@/lib/hotkeys";
 import { useRequireAuth } from "@/lib/useRequireAuth";
 import { markTransitionReady, navigateWithTransition, vtName } from "@/lib/viewTransition";
@@ -42,7 +43,7 @@ function ProblemsPageInner() {
   const params = useSearchParams();
 
   // What can be filtered is data: the admin defines it, the API lists it.
-  const defsQuery = useQuery({ queryKey: ["filters"], queryFn: listFilters, enabled: authed === true, staleTime: 60_000 });
+  const defsQuery = useFiltersQuery();
   const defs = useMemo(() => defsQuery.data ?? [], [defsQuery.data]);
 
   // The URL is the state: ?difficulty=easy,medium&skill=fsm&status=new&q=...
@@ -214,6 +215,12 @@ function ProblemsPageInner() {
   );
 }
 
+/** A column heading is the name the admin gave that filter. */
+function NameCell({ slug }: { slug: string }) {
+  const n = useFilterName(slug);
+  return <>{n.state === "ready" || n.state === "fallback" ? n.label : ""}</>;
+}
+
 function ListHeader() {
   const cell: React.CSSProperties = { fontSize: 10, letterSpacing: "0.14em", textTransform: "uppercase", color: "var(--fg-faint)" };
   return (
@@ -222,13 +229,13 @@ function ListHeader() {
       <span style={cell}>No.</span>
       <span style={cell}>Title</span>
       <span className="bc-hide-narrow" style={cell}>
-        Type
+        <NameCell slug="kind" />
       </span>
       <span className="bc-hide-narrow" style={cell}>
-        Lang
+        <NameCell slug="language" />
       </span>
       <span className="bc-hide-narrow" style={cell}>
-        Difficulty
+        <NameCell slug="difficulty" />
       </span>
       <span className="bc-hide-narrow" style={{ ...cell, textAlign: "right" }}>
         Accept
@@ -247,6 +254,8 @@ function ProblemRow({ p }: { p: ProblemListItem }) {
   // waits on the network.
   const prefetch = () => qc.prefetchQuery({ queryKey: ["problem", p.slug], queryFn: () => getProblem(p.slug), staleTime: 30_000 });
   const topic = p.topics.map((t) => t.name).join(", ");
+  const level = useOption("difficulty", p.difficulty);
+  const levelName = level.state === "ready" || level.state === "fallback" ? level.label : null;
   return (
     <motion.div variants={{ hidden: { opacity: 0, y: 6 }, show: { opacity: 1, y: 0, transition: { duration: 0.3, ease: [0.16, 1, 0.3, 1] } } }}>
       <Link
@@ -259,7 +268,7 @@ function ProblemRow({ p }: { p: ProblemListItem }) {
           navigateWithTransition(router, href);
         }}
         className="bc-row"
-        aria-label={`${padNumber(p.number)} ${p.title}, ${p.difficulty}, ${status.label}`}
+        aria-label={[`${padNumber(p.number)} ${p.title}`, levelName, status.label].filter(Boolean).join(", ")}
       >
         <span title={status.label} style={{ display: "inline-flex" }}>
           <StatusIcon kind={status.kind} size={16} />
@@ -289,8 +298,8 @@ function ProblemRow({ p }: { p: ProblemListItem }) {
         <span className="bc-hide-narrow">
           <KindChip kind={p.kind} />
         </span>
-        <span className="bc-hide-narrow mono" title={LANGUAGE_NAME[p.language]} style={{ fontSize: 12, fontWeight: 600, color: "var(--fg-muted)" }}>
-          {LANGUAGE_LABEL[p.language]}
+        <span className="bc-hide-narrow">
+          <LanguageChip language={p.language} />
         </span>
         <span className="bc-hide-narrow">
           <DifficultySignal difficulty={p.difficulty} />

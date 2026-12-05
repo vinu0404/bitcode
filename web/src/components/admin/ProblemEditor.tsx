@@ -33,7 +33,7 @@ import {
   type TestIn,
   type ValidationResult,
 } from "@/lib/api";
-import { LANGUAGE_NAME, padNumber } from "@/lib/meta";
+import { padNumber } from "@/lib/meta";
 import { describeError } from "@/lib/errors";
 import { Segmented } from "./Choice";
 import PortBuilder from "./PortBuilder";
@@ -143,7 +143,7 @@ function stepIssues(d: Draft, step: number, isNew: boolean, filters?: AdminFilte
     const names = d.ports.map((p) => p.name);
     if (names.some((n, i) => names.indexOf(n) !== i)) out.push("Two ports share a name.");
     if (!d.ports.some((p) => p.dir === "output")) out.push("Add at least one output.");
-    if (d.kind === "sequential" && !d.ports.some((p) => p.name === "clk" && p.dir === "input" && p.width === 1)) out.push("Sequential problems need a 1-bit input named clk.");
+    if (d.kind === "sequential" && !d.ports.some((p) => p.name === "clk" && p.dir === "input" && p.width === 1)) out.push("Clocked designs need a 1-bit input named clk.");
   }
   if (step === 4) {
     const sum = d.rubric.reduce((a, r) => a + r.points, 0);

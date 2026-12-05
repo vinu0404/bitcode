@@ -14,7 +14,8 @@ import ProgressBar from "@/components/ui/ProgressBar";
 import { getMyRecent, getMyStats, type MeRecent, type MeStats } from "@/lib/api";
 import { KindChip } from "@/components/bc/Marks";
 import { StatusTag, verdictKind } from "@/components/bc/Status";
-import { KIND_LABEL, pad2, padNumber } from "@/lib/meta";
+import { pad2, padNumber } from "@/lib/meta";
+import { useFilterName, useOption } from "@/lib/useFilters";
 import { useRequireAuth } from "@/lib/useRequireAuth";
 
 const label: React.CSSProperties = {
@@ -77,7 +78,22 @@ function Panel({ children, style }: { children: React.ReactNode; style?: React.C
   return <section style={{ border: "1px solid var(--border)", borderRadius: "var(--r-md)", overflow: "hidden", background: "var(--bg)", ...style }}>{children}</section>;
 }
 
-function PanelHead({ title, right }: { title: string; right?: React.ReactNode }) {
+/** "By type", "By level": the heading follows whatever the admin named the filter. */
+function ByHeading({ slug }: { slug: string }) {
+  const n = useFilterName(slug);
+  if (n.state === "loading") return <span aria-hidden className="bc-chip-skel" style={{ width: 96, height: 12 }} />;
+  if (n.state === "off") return <>By {slug}</>;
+  return <>By {n.label}</>;
+}
+
+/** An option's name as plain text, with a same-size placeholder until it is known. */
+function OptionText({ filter, value }: { filter: string; value: string }) {
+  const o = useOption(filter, value);
+  if (o.state === "loading") return <span aria-hidden className="bc-chip-skel" style={{ width: 84, height: 12 }} />;
+  return <>{o.state === "off" ? value : o.label}</>;
+}
+
+function PanelHead({ title, right }: { title: React.ReactNode; right?: React.ReactNode }) {
   return (
     <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, padding: "16px 24px", borderBottom: "1px solid var(--border)" }}>
       <h2 style={label}>{title}</h2>
@@ -168,11 +184,11 @@ function Body({ s, r }: { s: MeStats; r?: MeRecent }) {
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))", gap: 24 }}>
         <Panel>
-          <PanelHead title="By type" right={<span style={label}>One period per problem</span>} />
+          <PanelHead title={<ByHeading slug="kind" />} right={<span style={label}>One period per problem</span>} />
           <TypeTraces rows={s.by_kind} />
         </Panel>
         <Panel>
-          <PanelHead title="By difficulty" />
+          <PanelHead title={<ByHeading slug="difficulty" />} />
           <div>
             {s.by_difficulty.map((d) => (
               <div key={d.difficulty} style={{ padding: "16px 24px", borderBottom: "1px solid var(--border)" }}>
@@ -385,7 +401,7 @@ function TypeTraces({ rows }: { rows: MeStats["by_kind"] }) {
         return (
           <div key={r.kind} style={{ display: "grid", gridTemplateColumns: "150px minmax(0, 1fr) 72px", alignItems: "center", gap: 16, padding: "14px 24px", borderBottom: "1px solid var(--border)" }}>
             <span className="mono" style={{ fontSize: 12, fontWeight: 600, color: r.total ? "var(--fg)" : "var(--fg-faint)" }}>
-              {KIND_LABEL[r.kind]}
+              <OptionText filter="kind" value={r.kind} />
             </span>
             <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={{ width: "100%", height: H }} aria-hidden>
               <motion.path

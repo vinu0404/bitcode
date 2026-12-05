@@ -166,11 +166,17 @@ def _bare_spec(module: str, kind: str, ports: list[Port]) -> ProblemSpec:
     return ProblemSpec(slug=module, module=module, kind=kind, ports=ports, banned_tasks=[], rubric={}, tests=[], testbench_sv="", reference_sv="")
 
 
+# Editing these changes how a submission is graded, so the earlier validation no
+# longer proves anything. Labels, titles, hints, topics and categories do not.
+GRADING_FIELDS = {"ports", "rubric", "tests", "banned_tasks", "kind", "reset_sync", "reset_active_high"}
+
+
 @router.patch("/{problem_id}", response_model=AdminProblemOut)
 def update_problem(problem_id: str, body: ProblemUpdate, db: Session = Depends(get_db)) -> Problem:
     problem = _get_or_404(db, problem_id)
 
     fields = body.model_dump(exclude_unset=True)
+    touches_grading = bool(set(fields) & GRADING_FIELDS)
     values = resolve_problem_values(db, fields.pop("filter_values") or {}) if "filter_values" in fields else None
     if "ports" in fields:
         problem.interface = {**problem.interface, "ports": [p.model_dump() if hasattr(p, "model_dump") else p for p in fields.pop("ports")]}
@@ -202,9 +208,10 @@ def update_problem(problem_id: str, body: ProblemUpdate, db: Session = Depends(g
     for key, value in fields.items():
         setattr(problem, key, value)
 
-    # Editing a published problem invalidates its prior validation:
-    # design doc §7: "resets status to draft and requires re-validation."
-    problem.status = ProblemStatus.draft
+    # Design doc §7: editing a published problem resets it to draft and requires
+    # re-validation. That only makes sense when the edit can change grading.
+    if touches_grading:
+        problem.status = ProblemStatus.draft
     db.commit()
     db.refresh(problem)
     return problem

@@ -26,7 +26,7 @@ import Overlay from "./Overlay";
 const FIXED = ["difficulty", "kind", "language"];
 const mono: React.CSSProperties = { fontSize: 11, fontWeight: 600, letterSpacing: "0.12em", textTransform: "uppercase", color: "var(--fg-muted)" };
 
-type Row = { key: string; id?: string; label: string; icon: string | null; usage: number };
+type Row = { key: string; id?: string; slug?: string; label: string; icon: string | null; usage: number };
 type Picker = { target: "filter" } | { target: "row"; key: string } | { target: "new" };
 
 /** Create or edit one filter. Creating sends everything in one go. Editing
@@ -52,7 +52,7 @@ export default function FilterPanel({ filter, onClose }: { filter?: AdminFilter;
 
   const builtin = Boolean(current?.builtin);
   const fixedOptions = Boolean(current && FIXED.includes(current.binds_to ?? ""));
-  const rows: Row[] = current ? current.options.map((o) => ({ key: o.id, id: o.id, label: o.label, icon: o.icon, usage: o.usage })) : draftRows;
+  const rows: Row[] = current ? current.options.map((o) => ({ key: o.id, id: o.id, slug: o.slug, label: o.label, icon: o.icon, usage: o.usage })) : draftRows;
 
   const changed = !current || name.trim() !== current.name || icon !== current.icon || selection !== current.selection || required !== current.required || active !== current.active;
 
@@ -284,6 +284,11 @@ export default function FilterPanel({ filter, onClose }: { filter?: AdminFilter;
                   onBlur={(e) => r.label !== e.target.value.trim() && rename(r, e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && (e.currentTarget.blur(), e.preventDefault())}
                 />
+                {fixedOptions && r.slug && (
+                  <span className="mono" title="Value fixed: the grader relies on it. Only the name and icon change." style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11, color: "var(--fg-faint)", whiteSpace: "nowrap" }}>
+                    <Lock size={11} aria-hidden /> {r.slug}
+                  </span>
+                )}
                 {current && r.usage > 0 && (
                   <span className="mono tnum" title={`${r.usage} problems`} style={{ fontSize: 11, color: "var(--fg-faint)", whiteSpace: "nowrap" }}>
                     {r.usage} used
@@ -333,7 +338,7 @@ export default function FilterPanel({ filter, onClose }: { filter?: AdminFilter;
               </div>
             </div>
           ) : (
-            <p style={{ fontSize: 13, color: "var(--fg-muted)", marginTop: 10 }}>The options of this built-in filter are fixed. You can rename them, change their icons and reorder them.</p>
+            <p style={{ fontSize: 13, color: "var(--fg-muted)", marginTop: 10 }}>The values of this built-in filter are fixed because the grader relies on them. You can rename the options, change their icons and reorder them, and the new names show everywhere.</p>
           )}
           {errors.options && (
             <p role="alert" style={{ fontSize: 13, color: "var(--fail-text)", marginTop: 8 }}>
