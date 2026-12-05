@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Language, ProblemDetail } from "@/lib/api";
-import { LANGUAGE_NAME, padNumber } from "@/lib/meta";
+import { padNumber } from "@/lib/meta";
+import { findFilter, useFiltersQuery } from "@/lib/useFilters";
 import { markTransitionReady, navigateWithTransition, vtName } from "@/lib/viewTransition";
 import { DifficultySignal, KindChip } from "@/components/bc/Marks";
 import Button, { ArrowIcon, PlayIcon } from "@/components/ui/Button";
@@ -71,6 +72,18 @@ export default function TopBar({
   const router = useRouter();
   // The number and title are on screen: let a morph from the list run.
   useEffect(() => markTransitionReady(), []);
+
+  // The languages on offer and their names are the admin's: the language filter.
+  // While they load the menu is an empty, disabled box (no old name can flash);
+  // if the filter is off or the request failed, the stored values are shown as they are.
+  const filtersQ = useFiltersQuery();
+  const languageLoading = filtersQ.isPending;
+  const languageFilter = findFilter(filtersQ.data, "language");
+  const languageChoices: { value: string; label: string }[] = languageLoading
+    ? [{ value: language, label: "\u00a0" }]
+    : languageFilter
+      ? languageFilter.options.map((o) => ({ value: o.slug, label: o.label }))
+      : (["sv", "v"] as Language[]).map((l) => ({ value: l, label: l }));
   return (
     <header style={{ flex: "none", position: "relative" }}>
       {/* the 3px accent strip at the very top; an all-pass sends one white pulse along it */}
@@ -140,6 +153,7 @@ export default function TopBar({
             value={language}
             onChange={(e) => onLanguage(e.target.value as Language)}
             aria-label="Language"
+            disabled={languageLoading}
             className="mono"
             style={{
               height: 32,
@@ -151,9 +165,9 @@ export default function TopBar({
               color: "var(--fg)",
             }}
           >
-            {(["sv", "v"] as Language[]).map((l) => (
-              <option key={l} value={l}>
-                {LANGUAGE_NAME[l]}
+            {languageChoices.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.label}
               </option>
             ))}
           </select>

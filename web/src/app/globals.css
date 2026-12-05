@@ -316,7 +316,7 @@ textarea.ui-input {
 .bc-row {
   position: relative;
   display: grid;
-  grid-template-columns: 20px 52px minmax(0, 1fr) 132px 36px 112px 64px 36px;
+  grid-template-columns: 20px 52px minmax(0, 1fr) 132px 132px 112px 64px 36px;
   align-items: center;
   gap: 16px;
   min-height: 76px;
@@ -1184,3 +1184,18 @@ p .bc-footer-link {
 .bc-console-opt { border: 0; background: transparent; padding: 4px 10px; font: inherit; font-size: 12px; font-weight: 600; color: var(--fg-muted); border-radius: 4px; cursor: pointer; }
 .bc-console-opt-on { background: var(--bg); color: var(--fg); box-shadow: 0 0 0 1px var(--border); }
 .bc-transcript { margin: 0; padding: 12px 16px 20px; font-size: 12.5px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; color: var(--fg); background: var(--bg-sunken); }
+
+/* a chip-sized placeholder while the admin-defined names load */
+.bc-chip-skel {
+  display: inline-block;
+  height: 20px;
+  border-radius: var(--r-inline);
+  background: var(--bg-subtle);
+  flex: none;
+  animation: bc-skel 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bc-chip-skel {
+    animation: none;
+  }
+}

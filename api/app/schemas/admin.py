@@ -50,8 +50,9 @@ class ProblemCreate(BaseModel):
 
 
 class ProblemUpdate(BaseModel):
-    """Same shape as create; PATCH replaces the editable fields wholesale
-    and resets status to draft; see design doc §7."""
+    """Same shape as create; PATCH replaces the editable fields it is given.
+    Changing a grading field (ports, tests, rubric, banned tasks, type, reset)
+    resets status to draft; see design doc §7. Other edits keep the status."""
 
     number: int | None = Field(default=None, ge=1, le=9999)
     title: str | None = None

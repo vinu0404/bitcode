@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { DifficultySignal, KindChip } from "@/components/bc/Marks";
+import { DifficultySignal, StaticTag } from "@/components/bc/Marks";
 
 /* A look at the workspace for first-time visitors, acted out by a cursor:
    the code types in, the cursor clicks Run (the quick check), then Submit
@@ -190,7 +190,7 @@ export default function WorkspacePreview() {
           </span>
           <span style={{ fontWeight: 600, fontSize: 15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Build a 4-bit counter with synchronous reset</span>
           <span className="bc-preview-hide">
-            <KindChip kind="sequential" />
+            <StaticTag>SEQ</StaticTag>
           </span>
           <span className="bc-preview-hide">
             <DifficultySignal difficulty="medium" />
